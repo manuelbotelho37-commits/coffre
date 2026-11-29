@@ -68,6 +68,9 @@ class MainActivity : AppCompatActivity() {
             addView(web, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
+        // Coffre : pas d'aperçu du contenu dans l'écran des applis récentes (Android 13 et plus).
+        // Les captures d'écran restent possibles.
+        if (BuildConfig.APK_NAME == "Coffre" && Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (bundled) {
             // Les requêtes passées par l'ancien « service worker » sont servies, elles aussi, depuis l'appli.
             try {

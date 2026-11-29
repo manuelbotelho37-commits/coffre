@@ -1377,9 +1377,16 @@ function changePwForm(){
     <button class="gen" type="button" onclick="genCode()">🎲 Proposer un code${onCloud()?'':' (6 chiffres)'}</button>
     <div id="genmsg" style="color:var(--brass); font-size:.84rem; margin-top:8px"></div>
     <div class="foot"><div class="err" id="err" style="margin:0 0 8px"></div>
-    <div class="row2"><button onclick="closeModal()">Annuler</button><button class="primary" style="margin-top:0" onclick="doChangePw()">Changer</button></div></div>`);
+    <div class="row2"><button onclick="closeModal()">Annuler</button><button class="primary" id="chgo" style="margin-top:0" onclick="doChangePw()">Changer</button></div></div>`);
 }
+// Pendant la vérification (quelques secondes), le bouton affiche « Vérification… » et l'ancien message est effacé.
 async function doChangePw(){
+  const btn=$('#chgo'); if(btn && btn.disabled) return;
+  setErr(''); if(btn){ btn.disabled=true; btn.textContent='Vérification…'; }
+  try{ await doChangePwRun(); }
+  finally{ const b2=$('#chgo'); if(b2){ b2.disabled=false; b2.textContent='Changer'; } }
+}
+async function doChangePwRun(){
   const cur=normCode($('#n0').value), a=normCode($('#n1').value), b=normCode($('#n2').value);
   if(!cur) return setErr('Entre ton code actuel.');
   try{ const k0=await deriveKey(cur, salt, iters); await decryptRecord(record, k0); }
