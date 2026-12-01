@@ -91,6 +91,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         web.addJavascriptInterface(Saver(), "AndroidSave")
+        // Bouton « Coller » des pages : le presse-papiers du téléphone (texte ou image).
+        web.addJavascriptInterface(Clip(), "AndroidClip")
         if (bundled) web.addJavascriptInterface(Backup(), "AndroidBackup")
         // Google interdit de se connecter à Gmail dans une appli comme celle-ci :
         // la connexion se fait dans Chrome, puis Chrome renvoie l'autorisation ici.
@@ -162,7 +164,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(BuildConfig.START_URL)
-        intent?.let { handleAuth(it) }
+        intent?.let { handleAuth(it); handleShare(it) }
     }
 
     override fun onResume() {
@@ -450,6 +452,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleAuth(intent)
+        handleShare(intent)
     }
 
     private fun handleAuth(intent: Intent) {
@@ -478,6 +481,70 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    /* ---------- « Partager » vers l'appli (Dossiers PLU) ---------- */
+    private var shareDone: Intent? = null
+
+    private fun handleShare(intent: Intent) {
+        if (BuildConfig.APK_NAME != "PLU" || shareDone === intent) return
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
+        shareDone = intent
+        Thread {
+            val txt = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
+                .filter { it.isNotBlank() }.joinToString("\n")
+            val uris = mutableListOf<Uri>()
+            @Suppress("DEPRECATION")
+            if (intent.action == Intent.ACTION_SEND) (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))?.let { uris.add(it) }
+            else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
+            val imgs = uris.mapNotNull { u ->
+                try {
+                    val type = contentResolver.getType(u) ?: "image/jpeg"
+                    if (!type.startsWith("image/")) return@mapNotNull null
+                    val b = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return@mapNotNull null
+                    "[" + JSONObject.quote(type) + "," + JSONObject.quote(Base64.encodeToString(b, Base64.NO_WRAP)) + "]"
+                } catch (e: Exception) { null }
+            }
+            if (txt.isBlank() && imgs.isEmpty()) return@Thread
+            // Même chemin que l'ancienne version web : le partage est rangé, puis la page l'ouvre (?partage=1).
+            val js = "(async()=>{try{const c=await caches.open('plu-partage');let i=0;" +
+                "for(const [t,b] of [" + imgs.joinToString(",") + "]){const r=await fetch('data:'+t+';base64,'+b);" +
+                "await c.put(new URL('./partage-img-'+(i++),location.href).href,new Response(await r.blob(),{headers:{'content-type':t}}));}" +
+                "const x=" + JSONObject.quote(txt) + ";if(x)await c.put(new URL('./partage-txt',location.href).href,new Response(x));}catch(e){}" +
+                "location.href=new URL('./?partage=1',location.href).href;})()"
+            runOnUiThread {
+                // la page doit être chargée (même adresse) avant d'y ranger le partage
+                if (web.progress >= 100 && web.url?.startsWith(BuildConfig.START_URL) == true) web.evaluateJavascript(js, null)
+                else web.postDelayed({ web.evaluateJavascript(js, null) }, 2500)
+            }
+        }.start()
+    }
+
+    inner class Clip {
+        private fun clip() = (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+
+        /** Image copiée (capture d'écran…), en « data: », ou vide. */
+        @JavascriptInterface
+        fun image(): String = try {
+            val c = clip()
+            var out = ""
+            if (c != null) for (i in 0 until c.itemCount) {
+                val u = c.getItemAt(i).uri ?: continue
+                val type = contentResolver.getType(u) ?: continue
+                if (!type.startsWith("image/")) continue
+                val b = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: continue
+                out = "data:$type;base64," + Base64.encodeToString(b, Base64.NO_WRAP)
+                break
+            }
+            out
+        } catch (e: Exception) { "" }
+
+        /** Texte copié, ou vide. */
+        @JavascriptInterface
+        fun text(): String = try {
+            val c = clip()
+            if (c == null || c.itemCount == 0) "" else c.getItemAt(0).coerceToText(this@MainActivity)?.toString() ?: ""
+        } catch (e: Exception) { "" }
     }
 
     inner class Saver {

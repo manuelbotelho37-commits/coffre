@@ -94,6 +94,14 @@ android {
             buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/fusion2248/"'
             buildConfigField "boolean", "BUNDLED", 'true'
         }
+        plu {
+            dimension "appli"
+            buildConfigField "String", "APK_NAME", '"PLU"'
+            applicationId "fr.manu.plu"
+            resValue "string", "app_name", "Dossiers PLU"
+            buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/dossiers-plu/"'
+            buildConfigField "boolean", "BUNDLED", 'true'
+        }
         paris {
             dimension "appli"
             buildConfigField "String", "APK_NAME", '"Paris"'
@@ -114,6 +122,7 @@ android {
         depenses { assets.srcDirs = ["$buildDir/www-depenses"] }
         classeur { assets.srcDirs = ["$buildDir/www-classeur"] }
         quotidien { assets.srcDirs = ["$buildDir/www-quotidien"] }
+        plu { assets.srcDirs = ["$buildDir/www-plu"] }
     }
 
     buildFeatures {
@@ -193,4 +202,9 @@ tasks.register('copyWwwQuotidien', Copy) {
     from(rootProject.file('../quotidien-src/app'))
     into "$buildDir/www-quotidien/www"
 }
-preBuild.dependsOn 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien'
+// Mes dossiers PLU vit dans son propre dépôt : récupéré dans ../plu-src (voir android.yml).
+tasks.register('copyWwwPlu', Copy) {
+    from(rootProject.file('../plu-src')) { exclude 'sw.js', '.git', '.git/**', '.github/**', 'README.md', '.nojekyll' }
+    into "$buildDir/www-plu/www"
+}
+preBuild.dependsOn 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'

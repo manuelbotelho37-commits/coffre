@@ -1,4 +1,4 @@
-name: Applis Android (Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris)
+name: Applis Android (Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU)
 
 on:
   workflow_dispatch:
@@ -50,6 +50,12 @@ jobs:
         with:
           repository: manuelbotelho37-commits/quotidien-
           path: quotidien-src
+
+      - name: Récupérer la page de Mes dossiers PLU (dépôt dossiers-plu)
+        uses: actions/checkout@v4
+        with:
+          repository: manuelbotelho37-commits/dossiers-plu
+          path: plu-src
 
       - name: Ranger dans l'appli les bibliothèques venant d'internet
         working-directory: .
@@ -105,7 +111,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APKs
-        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug
+        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assemblePluDebug
 
       - name: Publier les APK (liens de téléchargement fixes)
         env:
@@ -121,8 +127,9 @@ jobs:
           cp app/build/outputs/apk/courses/debug/app-courses-debug.apk Caddie.apk
           cp app/build/outputs/apk/fusion/debug/app-fusion-debug.apk Fusion.apk
           cp app/build/outputs/apk/paris/debug/app-paris-debug.apk Paris.apk
+          cp app/build/outputs/apk/plu/debug/app-plu-debug.apk PLU.apk
           gh release view applis-android >/dev/null 2>&1 || gh release create applis-android --title "Applis Android" --notes "Coffre.apk, Depenses.apk et Vente.apk : les vraies applis, avec leurs données rangées dans l'appli."
-          gh release upload applis-android Coffre.apk Depenses.apk Vente.apk Poker.apk Classeur.apk Quotidien.apk MetroDodo.apk Caddie.apk Fusion.apk Paris.apk --clobber
+          gh release upload applis-android Coffre.apk Depenses.apk Vente.apk Poker.apk Classeur.apk Quotidien.apk MetroDodo.apk Caddie.apk Fusion.apk Paris.apk PLU.apk --clobber
           # Numéro de version lu par le bandeau « Nouvelle version disponible » (envoyé en dernier, une fois les APK en ligne).
           echo "$GITHUB_RUN_NUMBER" > version.txt
           gh release upload applis-android version.txt --clobber
