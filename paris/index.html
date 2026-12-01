@@ -143,7 +143,7 @@ const tb=document.getElementById('ttlbtn'),cb=document.getElementById('cbox'),ci
 function openEdit(){tb.style.display='none';ed.style.display='none';cb.classList.add('on');ci.value=fc(cote);ce.textContent='';ci.focus();ci.select()}
 function closeEdit(){cb.classList.remove('on');tb.style.display='';ed.style.display='';ce.textContent=''}
 function valid(){const v=parseFloat(String(ci.value).replace(',','.').replace(/\s/g,''));
-  if(!(v>1&&v<=50)){ce.textContent='Mets une cote plus grande que 1, par exemple 1,25';return}
+  if(!(v>1)){ce.textContent='Mets une cote plus grande que 1, par exemple 1,25';return}
   const c=Math.round(v*100)/100;if(c<=1){ce.textContent='Mets une cote plus grande que 1, par exemple 1,25';return}
   closeEdit();setCote(c)}
 tb.addEventListener('click',openEdit);
