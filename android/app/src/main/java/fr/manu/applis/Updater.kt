@@ -53,12 +53,32 @@ object Updater {
     }
 
     /** Télécharge la dernière APK de cette appli dans le cache. Hors du fil principal. */
-    fun download(context: Context): File? = try {
+    /** Adresse directe de l'APK de cette appli (secours : téléchargement par le navigateur). */
+    fun apkUrl(): String = BASE + BuildConfig.APK_NAME + ".apk"
+
+    fun download(context: Context, progress: ((Int) -> Unit)? = null): File? = try {
         val dir = File(context.cacheDir, "update").apply { mkdirs() }
         val tmp = File(dir, "maj.part")
         val out = File(dir, "maj.apk")
         val c = open(BASE + BuildConfig.APK_NAME + ".apk?t=" + System.currentTimeMillis())
-        c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+        val total = c.contentLengthLong
+        c.inputStream.use { input ->
+            tmp.outputStream().use { output ->
+                val buf = ByteArray(64 * 1024)
+                var done = 0L
+                var last = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    output.write(buf, 0, n)
+                    done += n
+                    if (total > 0 && progress != null) {
+                        val pct = (done * 100 / total).toInt()
+                        if (pct != last) { last = pct; progress(pct) }
+                    }
+                }
+            }
+        }
         c.disconnect()
         if (tmp.length() < 100_000) throw Exception("fichier incomplet")
         out.delete()

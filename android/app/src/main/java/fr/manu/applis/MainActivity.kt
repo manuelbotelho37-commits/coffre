@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var web: WebView
     private lateinit var banner: View
+    private var bannerBtn: TextView? = null
     private val bundled = BuildConfig.BUNDLED
     private val startUri = Uri.parse(BuildConfig.START_URL)
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -352,7 +353,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startUpdate() {
-        if (updateBusy) return
+        if (updateBusy) { Toast.makeText(this, "Téléchargement en cours, patiente un instant…", Toast.LENGTH_SHORT).show(); return }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(this)
                 .setTitle("Une autorisation, une seule fois")
@@ -365,15 +366,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         updateBusy = true
+        bannerBtn?.text = "Téléchargement…"
         Toast.makeText(this, "Téléchargement de la nouvelle version…", Toast.LENGTH_LONG).show()
         Thread {
-            val f = Updater.download(this)
+            val f = Updater.download(this) { pct -> runOnUiThread { bannerBtn?.text = "Téléchargement $pct %" } }
             runOnUiThread {
                 updateBusy = false
-                if (f == null) {
-                    Toast.makeText(this, "Téléchargement impossible, vérifie Internet", Toast.LENGTH_LONG).show()
-                    return@runOnUiThread
-                }
+                bannerBtn?.text = "Mettre à jour"
+                if (f == null) { updateFallback("Le téléchargement n'a pas marché."); return@runOnUiThread }
                 try {
                     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
                     startActivity(
@@ -382,10 +382,22 @@ class MainActivity : AppCompatActivity() {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Installation impossible", Toast.LENGTH_LONG).show()
+                    updateFallback("L'installation n'a pas pu démarrer.")
                 }
             }
         }.start()
+    }
+
+    /** Secours : télécharger la nouvelle version avec le navigateur, puis l'ouvrir pour l'installer (données gardées). */
+    private fun updateFallback(why: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Mise à jour")
+            .setMessage("$why\n\nTouche « Télécharger » : la nouvelle version se télécharge avec le navigateur. Ouvre ensuite le fichier téléchargé et touche « Mettre à jour » ou « Installer ». Tes données sont gardées.")
+            .setPositiveButton("Télécharger") { _, _ ->
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.apkUrl())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            }
+            .setNegativeButton("Plus tard", null)
+            .show()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -399,6 +411,8 @@ class MainActivity : AppCompatActivity() {
                 setColor(Color.parseColor("#1D1A14")); cornerRadius = dp(14).toFloat(); setStroke(dp(1), gold)
             }
             setPadding(dp(14), dp(12), dp(10), dp(12))
+            isClickable = true
+            setOnClickListener { startUpdate() }
         }
         val txt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         txt.addView(TextView(this).apply {
@@ -425,6 +439,7 @@ class MainActivity : AppCompatActivity() {
             ).apply { cornerRadius = dp(10).toFloat() }
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { startUpdate() }
+            bannerBtn = this
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(10) })
         return LinearLayout(this).apply {
             setPadding(dp(12), dp(10), dp(12), dp(4))
