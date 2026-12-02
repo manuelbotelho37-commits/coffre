@@ -325,27 +325,29 @@ function render(){
   {const OBJ=10000,R=pmax/stake;let lo1=Infinity,hi1=-Infinity;
    for(let i=0;i<n;i++){const v=payout(cs,full&~(1<<i),n);if(v<lo1)lo1=v;if(v>hi1)hi1=v}
    const r1lo=lo1/stake,r1hi=hi1/stake;const mo=$('ymont');mo.textContent='';
-   if(!Array.isArray(S.err))S.err=[];if(S.cas!=='haut')S.cas='bas';
+   if(!Array.isArray(S.err))S.err=[];if(!S.ov||typeof S.ov!=='object')S.ov={};if(S.cas!=='haut')S.cas='bas';
    const rE=S.cas==='haut'?r1hi:r1lo;
    let q1=[1];S.sel.forEach(x=>{const p=1/x.c,nd=new Array(q1.length+1).fill(0);q1.forEach((v,w)=>{nd[w]+=v*p;nd[w+1]+=v*(1-p)});q1=nd});const P1=n-k>=1?(q1[1]||0):0;
    let m=stake,steps=0,pr=1,dead=false;const rowsM=[];
-   while(m<OBJ&&steps<60&&R>1){steps++;const e=S.err.includes(steps);const t=e?m*rE:m*R;pr*=e?P1:1/prod;
-     rowsM.push({i:steps,m,t,e});m=t;if(e&&t<0.01){dead=true;break}}
+   while(m<OBJ&&steps<60&&R>1){steps++;const o=S.ov[steps]||{};if(o.m!=null)m=o.m;const e=S.err.includes(steps);const t=o.t!=null?o.t:(e?m*rE:m*R);pr*=e?P1:1/prod;
+     rowsM.push({i:steps,m,t,e,ed:o.m!=null||o.t!=null});m=t;if(t<0.01){dead=true;break}}
+   Object.keys(S.ov).forEach(x=>{if(+x>steps)delete S.ov[x]});
    S.err=S.err.filter(x=>x<=steps);
    const nE=rowsM.filter(x=>x.e).length;
    $('ympal').textContent=R>1?(dead?'Tout perdu':steps+' paliers'+(nE?' ('+nE+' erreur'+(nE>1?'s':'')+')':'')):'Impossible';
    $('ympc').textContent=R>1&&!dead&&pr>0?'1 sur '+Math.round(1/pr).toLocaleString('fr-FR'):'';
    let cas=$('ymcas');if(!cas){cas=document.createElement('div');mo.parentNode.insertBefore(cas,mo)}
    cas.id='ymcas';cas.innerHTML='';
-   if(R>1&&n-k>=1){cas.innerHTML='<div class="cmpnote" style="margin:0 4px 8px">Touche un palier pour simuler <b>1 erreur</b> à ce palier : la suite repart avec ce qu\'il te reste. Touche-le encore pour l\'enlever. Pire cas : l\'erreur tombe sur la plus grosse cote. Meilleur cas : sur la plus petite.</div>';
+   if(R>1&&n-k>=1){cas.innerHTML='<div class="cmpnote" style="margin:0 4px 8px">Touche un palier pour simuler <b>1 erreur</b> à ce palier : la suite repart avec ce qu\'il te reste. Touche-le encore pour l\'enlever. Pire cas : l\'erreur tombe sur la plus grosse cote. Meilleur cas : sur la plus petite. Le crayon ✎ sert à mettre ta vraie mise et le vrai montant obtenu.</div>';
      const cc=document.createElement('div');cc.className='chips';cc.style.margin='0 0 10px';
      [['bas','Pire cas'],['haut','Meilleur cas']].forEach(([v,l])=>{const b=document.createElement('button');b.className='chip'+(S.cas===v?' on':'');b.textContent=l;b.addEventListener('click',()=>{S.cas=v;save();render()});cc.appendChild(b)});
-     if(S.err.length){const b=document.createElement('button');b.className='chip';b.textContent='Effacer les erreurs';b.addEventListener('click',()=>{S.err=[];save();render()});cc.appendChild(b)}
+     if(S.err.length||Object.keys(S.ov).length){const b=document.createElement('button');b.className='chip';b.textContent='Tout remettre';b.addEventListener('click',()=>{S.err=[];S.ov={};save();render()});cc.appendChild(b)}
      cas.appendChild(cc)}
-   rowsM.forEach(p=>{const b=document.createElement('div');b.className='row wr'+(p.e?' ko':'');b.setAttribute('role','button');if(p.e)b.style.opacity='1';
-     const g=p.e?'<span class="st">1 erreur ici</span> : il te reste '+eur(p.t)+(p.t>=p.m?' (+'+eur(p.t-p.m)+')':' (−'+eur(p.m-p.t)+')')+', tu remises tout'
+   rowsM.forEach(p=>{const b=document.createElement('div');b.className='row wr'+(p.e?' ko':'')+(p.ed?' ed':'');b.setAttribute('role','button');if(p.e)b.style.opacity='1';
+     const g=p.ed&&!p.e?'<span style="color:var(--gold2);font-weight:600">Montant réel ✎</span> : '+(p.t>=p.m?'+':'−')+eur(Math.abs(p.t-p.m))+', tu remises tout':p.e?'<span class="st">1 erreur ici</span> : il te reste '+eur(p.t)+(p.t>=p.m?' (+'+eur(p.t-p.m)+')':' (−'+eur(p.m-p.t)+')')+', tu remises tout'
        :(n-k>=1?'Si 1 erreur : il reste '+eur(p.m*r1lo)+(Math.abs(r1hi-r1lo)>0.001?' à '+eur(p.m*r1hi):''):'Cote '+fc(R)+' · gain +'+eur(p.t-p.m));
-     b.innerHTML='<span class="num">'+p.i+'</span><span class="mid"><div class="m">Mise '+eur(p.m)+'</div><div class="g">'+g+'</div></span><span class="tot">'+eur(p.t)+'</span>';
+     b.innerHTML='<span class="num">'+p.i+'</span><span class="mid"><div class="m">Mise '+eur(p.m)+'</div><div class="g">'+g+(p.ed&&p.e?' · <span style="color:var(--gold2)">modifié ✎</span>':'')+'</div></span><span class="tot">'+eur(p.t)+'</span><button class="pen" aria-label="Modifier le palier '+p.i+'">✎</button>';
+     b.querySelector('.pen').addEventListener('click',ev=>{ev.stopPropagation();openPal(p)});
      if(p.e)b.querySelector('.tot').style.textDecoration='none';
      if(n-k>=1)b.addEventListener('click',()=>{const i=S.err.indexOf(p.i);i>=0?S.err.splice(i,1):S.err.push(p.i);save();render()});
      mo.appendChild(b)});
@@ -371,18 +373,30 @@ function openMise(){mode='mise';$('ysht').textContent='Le ticket';
   $('ytn').value=S.nom||'';$('ym').value=fc(S.mise);$('yb').value=fc(S.bonus);$('ydel').textContent='Supprimer ce ticket';$('ydelw').style.display=T.list.length>1?'':'none';se.textContent='';
   const pv=()=>{const m=num($('ym').value);const nc=binom(S.sel.length,S.k);sp.textContent=m>0?nc+' × '+eur(m)+' = '+eur(nc*m)+' misés':''};
   $('ym').addEventListener('input',pv);pv();sh.classList.add('on')}
+function openPal(p){mode='pal';idx=p.i;$('ysht').textContent='Palier n°'+p.i;
+  f.innerHTML=field('ypm','Mise de ce palier (€)',0,1)+field('ypt','Montant obtenu à ce palier (€)',0,1);
+  $('ypm').value=fc(p.m);$('ypt').value=fc(p.t);$('ydel').textContent='Remettre comme avant';$('ydelw').style.display=(S.ov&&S.ov[p.i])?'':'none';se.textContent='';
+  const pv=()=>{const a=num($('ypm').value),t=num($('ypt').value);sp.textContent=(a>0&&t>=0)?'Bénéfice : '+sgn(t-a)+' · le palier suivant démarre avec '+eur(t):''};
+  $('ypm').addEventListener('input',pv);$('ypt').addEventListener('input',pv);pv();sh.classList.add('on');
+  openPal.cur=p}
 function close(){sh.classList.remove('on');mode=null}
 $('yok').addEventListener('click',()=>{
   if(mode==='sel'){const nm=$('yn').value.trim()||('Pari '+(idx<0?S.sel.length+1:idx+1)),c=num($('yc').value);
     if(!(c>1)){se.textContent='Mets une cote plus grande que 1, par exemple 1,55';return}
     const cc=Math.round(c*100)/100;
     if(idx<0){S.sel.push({n:nm,c:cc,s:0});if(S.k===S.sel.length-2)S.k++}else{S.sel[idx].n=nm;S.sel[idx].c=cc}}
+  else if(mode==='pal'){const a=num($('ypm').value),t=num($('ypt').value),p0=openPal.cur;
+    if(!(a>0)){se.textContent='Mets une mise, par exemple 4,98';return}
+    if(!(t>=0)){se.textContent='Mets le montant obtenu, 0 si tout est perdu';return}
+    const o={};if(Math.abs(a-p0.m)>0.004||(S.ov[idx]&&S.ov[idx].m!=null))o.m=Math.round(a*100)/100;
+    if(Math.abs(t-p0.t)>0.004||(S.ov[idx]&&S.ov[idx].t!=null))o.t=Math.round(t*100)/100;
+    if(o.m!=null||o.t!=null)S.ov[idx]=o;else delete S.ov[idx]}
   else if(mode==='mise'){const m=num($('ym').value),b=num($('yb').value)||0;
     if(!(m>0)){se.textContent='Mets une mise, par exemple 0,50';return}
     if(b<0){se.textContent='Le bonus ne peut pas être négatif';return}
     S.mise=Math.round(m*100)/100;S.bonus=Math.round(b*100)/100;S.nom=$('ytn').value.trim()||S.nom}
   close();save();render()});
-$('ydel').addEventListener('click',()=>{if(mode==='mise'){if(T.list.length>1){T.list.splice(T.cur,1);close();useT(0)}return}if(S.sel.length>2){S.sel.splice(idx,1);if(S.k>=S.sel.length&&S.sel.length>2)S.k=S.sel.length-1}close();save();render()});
+$('ydel').addEventListener('click',()=>{if(mode==='pal'){delete S.ov[idx];close();save();render();return}if(mode==='mise'){if(T.list.length>1){T.list.splice(T.cur,1);close();useT(0)}return}if(S.sel.length>2){S.sel.splice(idx,1);if(S.k>=S.sel.length&&S.sel.length>2)S.k=S.sel.length-1}close();save();render()});
 $('yno').addEventListener('click',close);
 sh.addEventListener('click',e=>{if(e.target===sh)close()});
 $('yadd').addEventListener('click',()=>openSel(-1));
