@@ -376,8 +376,10 @@ function openMise(){mode='mise';$('ysht').textContent='Le ticket';
 function openPal(p){mode='pal';idx=p.i;$('ysht').textContent='Palier n°'+p.i;
   f.innerHTML=field('ypm','Mise de ce palier (€)',0,1)+field('ypt','Montant obtenu à ce palier (€)',0,1);
   $('ypm').value=fc(p.m);$('ypt').value=fc(p.t);$('ydel').textContent='Remettre comme avant';$('ydelw').style.display=(S.ov&&S.ov[p.i])?'':'none';se.textContent='';
+  const rate=p.m>0?p.t/p.m:0;openPal.touched=false;
   const pv=()=>{const a=num($('ypm').value),t=num($('ypt').value);sp.textContent=(a>0&&t>=0)?'Bénéfice : '+sgn(t-a)+' · le palier suivant démarre avec '+eur(t):''};
-  $('ypm').addEventListener('input',pv);$('ypt').addEventListener('input',pv);pv();sh.classList.add('on');
+  $('ypm').addEventListener('input',()=>{const a=num($('ypm').value);if(!openPal.touched&&a>0)$('ypt').value=fc(Math.round(a*rate*100)/100);pv()});
+  $('ypt').addEventListener('input',()=>{openPal.touched=true;pv()});pv();sh.classList.add('on');
   openPal.cur=p}
 function close(){sh.classList.remove('on');mode=null}
 $('yok').addEventListener('click',()=>{
@@ -388,8 +390,10 @@ $('yok').addEventListener('click',()=>{
   else if(mode==='pal'){const a=num($('ypm').value),t=num($('ypt').value),p0=openPal.cur;
     if(!(a>0)){se.textContent='Mets une mise, par exemple 4,98';return}
     if(!(t>=0)){se.textContent='Mets le montant obtenu, 0 si tout est perdu';return}
-    const o={};if(Math.abs(a-p0.m)>0.004||(S.ov[idx]&&S.ov[idx].m!=null))o.m=Math.round(a*100)/100;
-    if(Math.abs(t-p0.t)>0.004||(S.ov[idx]&&S.ov[idx].t!=null))o.t=Math.round(t*100)/100;
+    const o={},am=Math.round(a*100)/100,mChg=Math.abs(a-p0.m)>0.004;
+    if(idx>1&&mChg){const pv0=S.ov[idx-1]||{};pv0.t=am;S.ov[idx-1]=pv0}
+    else if(idx===1&&(mChg||(S.ov[1]&&S.ov[1].m!=null)))o.m=am;
+    if(openPal.touched||(S.ov[idx]&&S.ov[idx].t!=null&&Math.abs(a-p0.m)<0.005))o.t=Math.round(t*100)/100;
     if(o.m!=null||o.t!=null)S.ov[idx]=o;else delete S.ov[idx]}
   else if(mode==='mise'){const m=num($('ym').value),b=num($('yb').value)||0;
     if(!(m>0)){se.textContent='Mets une mise, par exemple 0,50';return}
