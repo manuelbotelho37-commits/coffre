@@ -68,6 +68,40 @@ header .line{width:140px;height:1px;margin:10px auto 8px;background:linear-gradi
 .stat.chance b{font-size:1.5rem}
 .stat.chance span{font-size:1.25rem;font-weight:700;color:var(--gold2);text-align:right}
 .stat.chance em{grid-column:1/3;font-style:normal;font-size:.75rem;color:var(--dim);margin-top:4px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0c0c0e00,#0c0c0ef0 30%);}
+.nav button{flex:1;max-width:220px;border:1px solid var(--line);background:var(--s1);color:var(--dim);border-radius:14px;padding:12px 8px;font:600 1rem "Source Sans 3",system-ui,sans-serif;cursor:pointer}
+.nav button.on{background:var(--mdgold);color:var(--ink);border-color:transparent;font-weight:700;box-shadow:0 4px 18px #d4a94e40}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 6px}
+.chip{border:1px solid var(--line);background:var(--s1);color:var(--dim);border-radius:999px;padding:8px 14px;font:600 .95rem "Source Sans 3",system-ui,sans-serif;cursor:pointer}
+.chip.on{background:var(--mdgold);color:var(--ink);border-color:transparent;font-weight:700}
+.sec{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:1.6rem;margin:22px 4px 8px}
+.sec small{display:block;font-family:"Source Sans 3",system-ui,sans-serif;font-weight:400;font-size:.85rem;color:var(--dim);margin-top:2px}
+.row.ko{border-color:#c4635a66;opacity:.62}
+.row.ko .num{border-color:#c4635a;color:#c4635a}
+.row.ko .tot{color:#c4635a;text-decoration:line-through}
+.row .st{font-weight:600}
+.row.on .st{color:var(--ink)}
+.row.ko .st{color:#c4635a}
+.add{width:100%;margin-top:9px;border:1px dashed var(--line);background:none;color:var(--gold2);border-radius:14px;padding:13px;font:600 1rem "Source Sans 3",system-ui,sans-serif;cursor:pointer}
+.tbl{background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;border-top:1px solid var(--line);align-items:baseline}
+.tr:first-child{border-top:0}
+.tr .k{font-weight:600}
+.tr .v{font-weight:700;font-size:1.2rem;color:var(--gold2);text-align:right;white-space:nowrap}
+.tr .d{color:var(--dim);font-size:.85rem}
+.tr .b{font-size:.9rem;font-weight:600;text-align:right;white-space:nowrap}
+.tr.now{background:#d4a94e14}
+.pos{color:#5fc48f}.neg{color:#c4635a}
+.cmp{display:grid;grid-template-columns:auto 1fr 1fr;background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cmp>div{padding:10px 12px;border-top:1px solid var(--line);font-size:.95rem}
+.cmp>.h{border-top:0;font-weight:700;color:var(--gold2);text-align:center}
+.cmp>.l{color:var(--dim);font-size:.85rem}
+.cmp>.c{text-align:center;font-weight:600}
+.cmp>.c.best{color:#5fc48f}
+.cmpnote{color:var(--dim);font-size:.85rem;margin:8px 4px 0;line-height:1.35}
+.row.wr .mid .m,.row.wr .mid .g{white-space:normal}
+.sbox .del{border-color:#c4635a66;color:#c4635a}
 </style>
 </head>
 <body>
@@ -171,6 +205,166 @@ function save(){
   clearTimeout(timer);
   timer=setTimeout(()=>{if(art)art.publish(page()).catch(()=>{})},900);
 }
+/* ===== Page 2 : pari système (k/n) ===== */
+(function(){
+const wrapM=document.querySelector('.wrap');wrapM.id='pMont';
+const SYS="<div class=\"wrap\" id=\"pSys\" style=\"display:none\">\n<header>\n  <button class=\"ttlbtn\" id=\"yttlb\"><h1 class=\"or\" id=\"yttl\">Système</h1></button>\n  <div class=\"edit\">Choisis le système, touche la mise ou un pari pour les changer</div>\n  <div class=\"chips\" id=\"ychips\"></div>\n  <div class=\"line\"></div>\n  <button class=\"depbtn\" id=\"ymb\"><span>Mise par combinaison</span><b class=\"or\" id=\"ymv\"></b><i>✎</i></button>\n  <div class=\"sub\" id=\"ysub\"></div>\n  <div class=\"stats\">\n    <div class=\"stat\"><small>Gains si tout passe</small><b class=\"or\" id=\"ymax\"></b></div>\n    <div class=\"stat\"><small>Gains assurés</small><b class=\"or\" id=\"ycur\"></b></div>\n  </div>\n  <div class=\"bar\"><i id=\"yprog\"></i></div>\n  <div class=\"stat chance\"><small id=\"ychl\">Chance de toucher un gain</small><b class=\"or\" id=\"ychn\"></b><span id=\"ychp\"></span><em>Au mieux : calculé avec les cotes, sans la marge du bookmaker, qui la rend encore plus faible.</em></div>\n</header>\n<div class=\"sec or\">Tes paris<small>Touche un pari : gagné ✓, puis perdu ✕, puis en attente. Le crayon ✎ change le nom ou la cote.</small></div>\n<div class=\"rows\" id=\"ysel\"></div>\n<button class=\"add\" id=\"yadd\">+ Ajouter un pari</button>\n<div class=\"sec or\">Selon les paris perdus<small>Ce que tu touches (bonus compris) et ton bénéfice, mise déduite.</small></div>\n<div class=\"tbl\" id=\"ylost\"></div>\n<div class=\"sec or\">Système ou combiné ?<small>Même mise totale, mêmes paris.</small></div>\n<div class=\"cmp\" id=\"ycmp\"></div>\n<div class=\"cmpnote\" id=\"ycmpn\"></div>\n<div class=\"sec or\" id=\"ymtt\">Montée vers 10 000 €<small>Chaque palier remise tout le gain du précédent, avec les mêmes cotes.</small></div>\n<div class=\"stat chance\" style=\"margin-bottom:10px\"><small>Paliers à passer · chance que tout passe à chaque fois</small><b class=\"or\" id=\"ympal\"></b><span id=\"ympc\"></span><em id=\"ympe\"></em></div>\n<div class=\"rows\" id=\"ymont\"></div>\n<div class=\"sec or\">Les combinaisons<small>Chaque ligne est un petit combiné. Elle passe en or quand tous ses paris sont gagnés.</small></div>\n<div class=\"rows\" id=\"ycomb\"></div>\n</div>\n<div class=\"sheet\" id=\"ysh\"><div class=\"sbox\"><h2 class=\"or\" id=\"ysht\">Pari</h2><div id=\"yshf\"></div><div class=\"sp\" id=\"ysp\"></div><div class=\"cerr\" id=\"yse\"></div><div class=\"sbtns\"><button id=\"yno\">Annuler</button><button class=\"gold\" id=\"yok\">OK</button></div><div class=\"sbtns\" id=\"ydelw\"><button class=\"del\" id=\"ydel\">Supprimer ce pari</button></div></div></div>\n<nav class=\"nav\"><button id=\"tabM\">Montante</button><button id=\"tabS\">Système</button></nav>\n";
+document.body.insertAdjacentHTML('beforeend',SYS);
+const $=id=>document.getElementById(id);
+const eur=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const fc=c=>c.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>parseFloat(String(v).replace(/\s/g,'').replace('€','').replace(',','.'));
+const sgn=v=>(v>=0?'+':'−')+eur(Math.abs(v));
+const pct=p=>{const pc=p*100;return (pc>0&&pc<0.01?'moins de 0,01':pc.toLocaleString('fr-FR',{minimumFractionDigits:pc<10?1:0,maximumFractionDigits:pc<10?1:0}))+' %'};
+const MAXN=8;
+const DEF={k:3,mise:0.5,bonus:0.04,sel:[
+  {n:'Manchester City (vs Leeds)',c:1.55,s:0},
+  {n:'Real Madrid + Mbappé buteur',c:1.58,s:0},
+  {n:'Liverpool (vs Sunderland)',c:1.22,s:0},
+  {n:'Barça – Atlético : les 2 marquent',c:1.40,s:0}]};
+const LSK='paris_sys_v1';
+let S=JSON.parse(JSON.stringify(DEF));
+try{const ls=JSON.parse(localStorage.getItem(LSK)||'null');if(ls&&Array.isArray(ls.sel)&&ls.sel.length)S=ls}catch(e){}
+function save(){try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}
+function combos(n,k){const out=[],a=[];(function rec(i){if(a.length===k){out.push(a.slice());return}for(let j=i;j<n;j++){a.push(j);rec(j+1);a.pop()}})(0);return out}
+function binom(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r)}
+/* gain total (bonus compris si tout passe) quand l'ensemble "won" (masque) gagne et le reste perd */
+function payout(cs,mask,n){let t=0;for(const c of cs){if(c.every(i=>mask&(1<<i)))t+=S.mise*c.reduce((p,i)=>p*S.sel[i].c,1)}
+  if(mask===(1<<n)-1)t+=S.bonus;return t}
+function render(){
+  const n=S.sel.length;if(S.k>n)S.k=n;if(S.k<1)S.k=1;const k=S.k;
+  const cs=combos(n,k),nc=cs.length,stake=nc*S.mise,full=(1<<n)-1;
+  $('yttl').textContent=k===n?'Combiné '+n+'/'+n:'Système '+k+'/'+n;
+  /* puces */
+  const ch=$('ychips');ch.textContent='';
+  for(let j=Math.max(1,n-3);j<=n;j++){const b=document.createElement('button');b.className='chip'+(j===k?' on':'');
+    b.textContent=j===n?n+'/'+n+' (combiné)':j+'/'+n;b.addEventListener('click',()=>{S.k=j;save();render()});ch.appendChild(b)}
+  $('ymv').textContent=eur(S.mise);
+  $('ysub').textContent=nc+' combinaison'+(nc>1?'s':'')+' × '+eur(S.mise)+' = '+eur(stake)+' misés'+(S.bonus>0?' · bonus '+eur(S.bonus):'');
+  const pmax=payout(cs,full,n);
+  $('ymax').textContent=eur(pmax);
+  /* état actuel */
+  let wonM=0,lostM=0;S.sel.forEach((x,i)=>{if(x.s===1)wonM|=1<<i;if(x.s===2)lostM|=1<<i});
+  const nLost=S.sel.filter(x=>x.s===2).length,nDone=S.sel.filter(x=>x.s).length;
+  const assured=payout(cs,wonM,n),still=payout(cs,full&~lostM,n);
+  $('ycur').textContent=eur(assured);
+  $('yprog').style.width=(nDone/n*100)+'%';
+  /* chance (probabilités tirées des cotes) : au moins k gagnés parmi les paris pas encore perdus */
+  const P=S.sel.map(x=>x.s===1?1:x.s===2?0:1/x.c);
+  let dp=[1];P.forEach(p=>{const nd=new Array(dp.length+1).fill(0);dp.forEach((v,w)=>{nd[w]+=v*(1-p);nd[w+1]+=v*p});dp=nd});
+  let pk=0;for(let w=k;w<=n;w++)pk+=dp[w];
+  $('ychl').textContent=k===n?'Chance que tout passe':'Chance de récupérer de l\'argent ('+k+' bons sur '+n+' au moins)';
+  if(pk>=0.9999){$('ychn').textContent='Gain assuré !';$('ychp').textContent='100 %'}
+  else if(pk<=0){$('ychn').textContent='Plus de gain possible';$('ychp').textContent='0 %'}
+  else{$('ychn').textContent='1 chance sur '+(1/pk).toLocaleString('fr-FR',{maximumFractionDigits:1});$('ychp').textContent=pct(pk)}
+  /* liste des paris */
+  const sb=$('ysel');sb.textContent='';
+  S.sel.forEach((x,i)=>{const b=document.createElement('div');b.className='row'+(x.s===1?' on':x.s===2?' ko':'');b.setAttribute('role','button');
+    const st=x.s===1?'gagné ✓':x.s===2?'perdu ✕':'en attente';
+    b.innerHTML='<span class="num">'+(i+1)+'</span><span class="mid"><div class="m"></div><div class="g"><span class="st">'+st+'</span> · chance '+pct(1/x.c)+'</div></span><span class="tot">'+fc(x.c)+'</span><button class="pen" aria-label="Modifier le pari '+(i+1)+'">✎</button>';
+    b.querySelector('.m').textContent=x.n;
+    b.addEventListener('click',()=>{x.s=(x.s+1)%3;save();render()});
+    b.querySelector('.pen').addEventListener('click',e=>{e.stopPropagation();openSel(i)});
+    sb.appendChild(b)});
+  $('yadd').style.display=n>=MAXN?'none':'';
+  /* tableau selon les paris perdus */
+  const lt=$('ylost');lt.textContent='';
+  for(let L=0;L<=n;L++){
+    let mn=Infinity,mx=-Infinity;
+    for(let m=0;m<=full;m++){let c=0,t=m;while(t){c+=t&1;t>>=1}if(n-c!==L)continue;const v=payout(cs,m,n);if(v<mn)mn=v;if(v>mx)mx=v}
+    const d=document.createElement('div');d.className='tr'+(L===nLost&&nDone?' now':'');
+    const lab=L===0?'Aucun perdu':L+' perdu'+(L>1?'s':'');
+    const val=Math.abs(mx-mn)<0.005?eur(mx):eur(mn)+' à '+eur(mx);
+    const bmn=mn-stake,bmx=mx-stake;
+    const ben=Math.abs(mx-mn)<0.005?sgn(bmx):sgn(bmn)+' à '+sgn(bmx);
+    const cls=bmx<0?'neg':bmn>=0?'pos':'';
+    const pL=dpLost(L);
+    d.innerHTML='<span class="k">'+lab+'</span><span class="v">'+val+'</span><span class="d">chance '+pct(pL)+(L>0&&L<=n-k&&Math.abs(mx-mn)>=0.005?' · selon le pari perdu':'')+'</span><span class="b '+cls+'">'+ben+'</span>';
+    lt.appendChild(d);
+    if(mx<=0&&L<n){const r=document.createElement('div');r.className='tr';const rest=n-L;
+      let pr=0;for(let LL=L+1;LL<=n;LL++)pr+=dpLost(LL);
+      r.innerHTML='<span class="k">Plus de '+L+' perdus</span><span class="v">'+eur(0)+'</span><span class="d">chance '+pct(pr)+'</span><span class="b neg">'+sgn(-stake)+'</span>';
+      if(nDone&&nLost>L)r.classList.add('now');
+      if(L<n-0)lt.appendChild(r);break}
+  }
+  function dpLost(L){/* probabilité d'avoir exactement L perdus, avec les cotes de départ (sans l'état) */
+    let q=[1];S.sel.forEach(x=>{const p=1/x.c,nd=new Array(q.length+1).fill(0);q.forEach((v,w)=>{nd[w]+=v*p;nd[w+1]+=v*(1-p)});q=nd});return q[L]||0}
+  /* comparaison avec un combiné simple de même mise totale */
+  const prod=S.sel.reduce((p,x)=>p*x.c,1),pAll=1/prod;
+  let pSys=0;{let q=[1];S.sel.forEach(x=>{const p=1/x.c,nd=new Array(q.length+1).fill(0);q.forEach((v,w)=>{nd[w]+=v*(1-p);nd[w+1]+=v*p});q=nd});for(let w=k;w<=n;w++)pSys+=q[w]}
+  const cmb=stake*prod;
+  let lo1s=Infinity,hi1s=0,pProf=0;for(let i=0;i<n;i++){const v=payout(cs,full&~(1<<i),n);if(v<lo1s)lo1s=v;if(v>hi1s)hi1s=v}
+  for(let m=0;m<=full;m++){if(payout(cs,m,n)>stake+1e-9){let pr=1;S.sel.forEach((x,i)=>{pr*=(m&(1<<i))?1/x.c:1-1/x.c});pProf+=pr}}
+  const cm=$('ycmp');
+  const cell=(t,c)=>'<div class="'+c+'">'+t+'</div>';
+  cm.innerHTML=cell('','h')+cell('Système '+k+'/'+n,'h')+cell('Combiné','h')+
+    cell('Mise','l')+cell(eur(stake),'c')+cell(eur(stake),'c')+
+    cell('Si tout passe','l')+cell(eur(pmax),'c'+(pmax>cmb?' best':''))+cell(eur(cmb),'c'+(cmb>=pmax?' best':''))+
+    cell('Erreurs permises','l')+cell(String(n-k),'c'+(n-k>0?' best':''))+cell('0','c')+
+    cell('Si 1 erreur','l')+cell(n-k>=1?eur(lo1s)+' à '+eur(hi1s):eur(0),'c'+(n-k>=1?' best':''))+cell(eur(0),'c')+
+    cell('Chance de récupérer de l\'argent','l')+cell(pct(pSys),'c'+(pSys>pAll?' best':''))+cell(pct(pAll),'c')+cell('Chance d\'être en bénéfice','l')+cell(pct(pProf),'c'+(pProf>pAll+1e-9?' best':''))+cell(pct(pAll),'c');
+  $('ycmpn').textContent=k===n?'En '+n+'/'+n+', le système est un combiné : passe à '+(n-1)+'/'+n+' pour avoir droit à une erreur.':
+    'Le combiné rapporte '+eur(cmb-pmax)+' de plus si tout passe, mais une seule erreur et tu perds tout. Le système te laisse '+(n-k)+' erreur'+(n-k>1?'s':'')+' : tu gagnes plus souvent, mais moins.';
+  /* montée vers 10 000 € */
+  {const OBJ=10000,R=pmax/stake;let lo1=Infinity,hi1=-Infinity;
+   for(let i=0;i<n;i++){const v=payout(cs,full&~(1<<i),n);if(v<lo1)lo1=v;if(v>hi1)hi1=v}
+   const r1lo=lo1/stake,r1hi=hi1/stake;const mo=$('ymont');mo.textContent='';
+   let m=stake,steps=0;const rowsM=[];
+   while(m<OBJ&&steps<60&&R>1){steps++;rowsM.push({i:steps,m,t:m*R});m*=R}
+   $('ympal').textContent=R>1?steps+' paliers':'Impossible';
+   $('ympc').textContent=R>1?'1 sur '+Math.round(Math.pow(prod,steps)).toLocaleString('fr-FR'):'';
+   $('ympe').textContent=R>1?'Avec la montante à cote 2,00 : 13 paliers. Ici chaque palier fait ×'+fc(R)+' si tout passe. Une erreur ne remet pas à zéro, mais tu récupères seulement '+Math.round(r1lo*100)+' à '+Math.round(r1hi*100)+' % de ta mise : '+(r1hi<1?'c\'est quand même une perte.':'tu peux être remboursé.')+(n-k>=2?'':' Deux erreurs : tout est perdu.'):'Avec ces cotes le système ne rapporte rien.';
+   rowsM.forEach(p=>{const b=document.createElement('div');b.className='row wr';
+     b.innerHTML='<span class="num">'+p.i+'</span><span class="mid"><div class="m">Mise '+eur(p.m)+'</div><div class="g">1 erreur : il reste '+eur(p.m*r1lo)+(Math.abs(r1hi-r1lo)>0.001?' à '+eur(p.m*r1hi):'')+'</div></span><span class="tot">'+eur(p.t)+'</span>';
+     mo.appendChild(b)});
+   function pSys0(){let q=[1];S.sel.forEach(x=>{const p=1/x.c,nd=new Array(q.length+1).fill(0);q.forEach((v,w)=>{nd[w]+=v*(1-p);nd[w+1]+=v*p});q=nd});let s=0;for(let w=k;w<=n;w++)s+=q[w];return s}}
+  /* combinaisons */
+  const cb=$('ycomb');cb.textContent='';
+  cs.forEach((c,ci)=>{const co=c.reduce((p,i)=>p*S.sel[i].c,1),won=c.every(i=>S.sel[i].s===1),lost=c.some(i=>S.sel[i].s===2);
+    const b=document.createElement('div');b.className='row wr'+(won?' on':lost?' ko':'');
+    b.innerHTML='<span class="num">'+(ci+1)+'</span><span class="mid"><div class="m"></div><div class="g">Cote '+fc(co)+' · mise '+eur(S.mise)+' · gain +'+eur(S.mise*(co-1))+'</div></span><span class="tot">'+eur(S.mise*co)+'</span>';
+    b.querySelector('.m').textContent=c.map(i=>'n°'+(i+1)+' '+short(S.sel[i].n)).join(' · ');
+    cb.appendChild(b)});
+}
+const short=s=>{s=String(s).split(/[(+:–-]/)[0].trim();return s.length>16?s.slice(0,15)+'…':s};
+/* feuille d'édition */
+const sh=$('ysh'),f=$('yshf'),se=$('yse'),sp=$('ysp');let mode=null,idx=-1;
+function field(id,lab,val,dec){return '<label for="'+id+'">'+lab+'</label><input id="'+id+'" '+(dec?'inputmode="decimal" ':'')+'autocomplete="off">'}
+function openSel(i){mode='sel';idx=i;const x=S.sel[i]||{n:'Pari '+(S.sel.length+1),c:1.5};
+  $('ysht').textContent=i<0?'Nouveau pari':'Pari n°'+(i+1);
+  f.innerHTML=field('yn','Nom du pari')+field('yc','Cote',0,1);$('yn').value=x.n;$('yc').value=fc(x.c);
+  $('ydelw').style.display=(i>=0&&S.sel.length>2)?'':'none';se.textContent='';sp.textContent='';sh.classList.add('on')}
+function openMise(){mode='mise';$('ysht').textContent='La mise';
+  f.innerHTML=field('ym','Mise par combinaison (€)',0,1)+field('yb','Bonus du bookmaker si tout passe (€), sinon 0',0,1);
+  $('ym').value=fc(S.mise);$('yb').value=fc(S.bonus);$('ydelw').style.display='none';se.textContent='';
+  const pv=()=>{const m=num($('ym').value);const nc=binom(S.sel.length,S.k);sp.textContent=m>0?nc+' × '+eur(m)+' = '+eur(nc*m)+' misés':''};
+  $('ym').addEventListener('input',pv);pv();sh.classList.add('on')}
+function close(){sh.classList.remove('on');mode=null}
+$('yok').addEventListener('click',()=>{
+  if(mode==='sel'){const nm=$('yn').value.trim()||('Pari '+(idx<0?S.sel.length+1:idx+1)),c=num($('yc').value);
+    if(!(c>1)){se.textContent='Mets une cote plus grande que 1, par exemple 1,55';return}
+    const cc=Math.round(c*100)/100;
+    if(idx<0){S.sel.push({n:nm,c:cc,s:0});if(S.k===S.sel.length-2)S.k++}else{S.sel[idx].n=nm;S.sel[idx].c=cc}}
+  else if(mode==='mise'){const m=num($('ym').value),b=num($('yb').value)||0;
+    if(!(m>0)){se.textContent='Mets une mise, par exemple 0,50';return}
+    if(b<0){se.textContent='Le bonus ne peut pas être négatif';return}
+    S.mise=Math.round(m*100)/100;S.bonus=Math.round(b*100)/100}
+  close();save();render()});
+$('ydel').addEventListener('click',()=>{if(S.sel.length>2){S.sel.splice(idx,1);if(S.k>=S.sel.length&&S.sel.length>2)S.k=S.sel.length-1}close();save();render()});
+$('yno').addEventListener('click',close);
+sh.addEventListener('click',e=>{if(e.target===sh)close()});
+$('yadd').addEventListener('click',()=>openSel(-1));
+$('ymb').addEventListener('click',openMise);
+$('yttlb').addEventListener('click',()=>$('ychips').scrollIntoView({behavior:'smooth',block:'center'}));
+/* onglets */
+const TK='paris_tab';
+function tab(t){const s=t==='s';$('pSys').style.display=s?'':'none';wrapM.style.display=s?'none':'';
+  $('tabS').classList.toggle('on',s);$('tabM').classList.toggle('on',!s);
+  document.title=s?'Paris · Système':'Paris';try{localStorage.setItem(TK,t)}catch(e){}window.scrollTo(0,0)}
+$('tabM').addEventListener('click',()=>tab('m'));$('tabS').addEventListener('click',()=>tab('s'));
+render();let t0='m';try{t0=localStorage.getItem(TK)||'m'}catch(e){}tab(t0);
+window.__sys={S,render,payout,combos};
+})();
 })();
 </script>
 </body>
