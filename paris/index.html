@@ -208,7 +208,7 @@ function save(){
 /* ===== Page 2 : pari système (k/n) ===== */
 (function(){
 const wrapM=document.querySelector('.wrap');wrapM.id='pMont';
-const SYS="<div class=\"wrap\" id=\"pSys\" style=\"display:none\">\n<header>\n  <button class=\"ttlbtn\" id=\"yttlb\"><h1 class=\"or\" id=\"yttl\">Système</h1></button>\n  <div class=\"edit\">Choisis le système, touche la mise ou un pari pour les changer</div>\n  <div class=\"chips\" id=\"ychips\"></div>\n  <div class=\"line\"></div>\n  <button class=\"depbtn\" id=\"ymb\"><span>Mise par combinaison</span><b class=\"or\" id=\"ymv\"></b><i>✎</i></button>\n  <div class=\"sub\" id=\"ysub\"></div>\n  <div class=\"stats\">\n    <div class=\"stat\"><small>Gains si tout passe</small><b class=\"or\" id=\"ymax\"></b></div>\n    <div class=\"stat\"><small>Gains assurés</small><b class=\"or\" id=\"ycur\"></b></div>\n  </div>\n  <div class=\"bar\"><i id=\"yprog\"></i></div>\n  <div class=\"stat chance\"><small id=\"ychl\">Chance de toucher un gain</small><b class=\"or\" id=\"ychn\"></b><span id=\"ychp\"></span><em>Au mieux : calculé avec les cotes, sans la marge du bookmaker, qui la rend encore plus faible.</em></div>\n</header>\n<div class=\"sec or\">Tes paris<small>Touche un pari : gagné ✓, puis perdu ✕, puis en attente. Le crayon ✎ change le nom ou la cote.</small></div>\n<div class=\"rows\" id=\"ysel\"></div>\n<button class=\"add\" id=\"yadd\">+ Ajouter un pari</button>\n<div class=\"sec or\">Selon les paris perdus<small>Ce que tu touches (bonus compris) et ton bénéfice, mise déduite.</small></div>\n<div class=\"tbl\" id=\"ylost\"></div>\n<div class=\"sec or\">Système ou combiné ?<small>Même mise totale, mêmes paris.</small></div>\n<div class=\"cmp\" id=\"ycmp\"></div>\n<div class=\"cmpnote\" id=\"ycmpn\"></div>\n<div class=\"sec or\" id=\"ymtt\">Montée vers 10 000 €<small>Chaque palier remise tout le gain du précédent, avec les mêmes cotes.</small></div>\n<div class=\"stat chance\" style=\"margin-bottom:10px\"><small>Paliers à passer · chance que tout passe à chaque fois</small><b class=\"or\" id=\"ympal\"></b><span id=\"ympc\"></span><em id=\"ympe\"></em></div>\n<div class=\"rows\" id=\"ymont\"></div>\n<div class=\"sec or\">Les combinaisons<small>Chaque ligne est un petit combiné. Elle passe en or quand tous ses paris sont gagnés.</small></div>\n<div class=\"rows\" id=\"ycomb\"></div>\n</div>\n<div class=\"sheet\" id=\"ysh\"><div class=\"sbox\"><h2 class=\"or\" id=\"ysht\">Pari</h2><div id=\"yshf\"></div><div class=\"sp\" id=\"ysp\"></div><div class=\"cerr\" id=\"yse\"></div><div class=\"sbtns\"><button id=\"yno\">Annuler</button><button class=\"gold\" id=\"yok\">OK</button></div><div class=\"sbtns\" id=\"ydelw\"><button class=\"del\" id=\"ydel\">Supprimer ce pari</button></div></div></div>\n<nav class=\"nav\"><button id=\"tabM\">Montante</button><button id=\"tabS\">Système</button></nav>\n";
+const SYS="<div class=\"wrap\" id=\"pSys\" style=\"display:none\">\n<header>\n  <div class=\"chips\" id=\"ymods\" style=\"margin:0 0 4px\"></div>\n  <button class=\"ttlbtn\" id=\"yttlb\"><h1 class=\"or\" id=\"yttl\">Système</h1></button>\n  <div class=\"edit\">Choisis le système, touche la mise ou un pari pour les changer</div>\n  <div class=\"chips\" id=\"ychips\"></div>\n  <div class=\"line\"></div>\n  <button class=\"depbtn\" id=\"ymb\"><span>Mise par combinaison</span><b class=\"or\" id=\"ymv\"></b><i>✎</i></button>\n  <div class=\"sub\" id=\"ysub\"></div>\n  <div class=\"stats\">\n    <div class=\"stat\"><small>Gains si tout passe</small><b class=\"or\" id=\"ymax\"></b></div>\n    <div class=\"stat\"><small>Gains assurés</small><b class=\"or\" id=\"ycur\"></b></div>\n  </div>\n  <div class=\"bar\"><i id=\"yprog\"></i></div>\n  <div class=\"stat chance\"><small id=\"ychl\">Chance de toucher un gain</small><b class=\"or\" id=\"ychn\"></b><span id=\"ychp\"></span><em>Au mieux : calculé avec les cotes, sans la marge du bookmaker, qui la rend encore plus faible.</em></div>\n</header>\n<div class=\"sec or\">Tes paris<small>Touche un pari : gagné ✓, puis perdu ✕, puis en attente. Le crayon ✎ change le nom ou la cote.</small></div>\n<div class=\"rows\" id=\"ysel\"></div>\n<button class=\"add\" id=\"yadd\">+ Ajouter un pari</button>\n<div class=\"sec or\">Selon les paris perdus<small>Ce que tu touches (bonus compris) et ton bénéfice, mise déduite.</small></div>\n<div class=\"tbl\" id=\"ylost\"></div>\n<div class=\"sec or\">Système ou combiné ?<small>Même mise totale, mêmes paris.</small></div>\n<div class=\"cmp\" id=\"ycmp\"></div>\n<div class=\"cmpnote\" id=\"ycmpn\"></div>\n<div class=\"sec or\" id=\"ymtt\">Montée vers 10 000 €<small>Chaque palier remise tout le gain du précédent, avec les mêmes cotes.</small></div>\n<div class=\"stat chance\" style=\"margin-bottom:10px\"><small>Paliers à passer · chance que tout passe à chaque fois</small><b class=\"or\" id=\"ympal\"></b><span id=\"ympc\"></span><em id=\"ympe\"></em></div>\n<div class=\"rows\" id=\"ymont\"></div>\n<div class=\"sec or\">Les combinaisons<small>Chaque ligne est un petit combiné. Elle passe en or quand tous ses paris sont gagnés.</small></div>\n<div class=\"rows\" id=\"ycomb\"></div>\n</div>\n<div class=\"sheet\" id=\"ysh\"><div class=\"sbox\"><h2 class=\"or\" id=\"ysht\">Pari</h2><div id=\"yshf\"></div><div class=\"sp\" id=\"ysp\"></div><div class=\"cerr\" id=\"yse\"></div><div class=\"sbtns\"><button id=\"yno\">Annuler</button><button class=\"gold\" id=\"yok\">OK</button></div><div class=\"sbtns\" id=\"ydelw\"><button class=\"del\" id=\"ydel\">Supprimer ce pari</button></div></div></div>\n<nav class=\"nav\"><button id=\"tabM\">Montante</button><button id=\"tabS\">Système</button></nav>\n";
 document.body.insertAdjacentHTML('beforeend',SYS);
 const $=id=>document.getElementById(id);
 const eur=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
@@ -217,15 +217,27 @@ const num=v=>parseFloat(String(v).replace(/\s/g,'').replace('€','').replace(',
 const sgn=v=>(v>=0?'+':'−')+eur(Math.abs(v));
 const pct=p=>{const pc=p*100;return (pc>0&&pc<0.01?'moins de 0,01':pc.toLocaleString('fr-FR',{minimumFractionDigits:pc<10?1:0,maximumFractionDigits:pc<10?1:0}))+' %'};
 const MAXN=8;
-const DEF={k:3,mise:0.5,bonus:0.04,sel:[
+const DEF={nom:'Ticket 3/4',k:3,mise:0.5,bonus:0.04,sel:[
   {n:'Manchester City (vs Leeds)',c:1.55,s:0},
   {n:'Real Madrid + Mbappé buteur',c:1.58,s:0},
   {n:'Liverpool (vs Sunderland)',c:1.22,s:0},
   {n:'Barça – Atlético : les 2 marquent',c:1.40,s:0}]};
-const LSK='paris_sys_v1';
-let S=JSON.parse(JSON.stringify(DEF));
-try{const ls=JSON.parse(localStorage.getItem(LSK)||'null');if(ls&&Array.isArray(ls.sel)&&ls.sel.length)S=ls}catch(e){}
-function save(){try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}
+const DEF56={nom:'Ticket 5/6',k:5,mise:0.83,bonus:3.34,sel:[
+  {n:'Real Madrid + Mbappé buteur',c:1.58,s:0},
+  {n:'Chelsea (vs Crystal Palace)',c:1.50,s:0},
+  {n:'Liverpool + les 2 marquent',c:2.60,s:0},
+  {n:'Man City + les 2 marquent',c:2.65,s:0},
+  {n:'Francfort – Dortmund : les 2 marquent',c:1.33,s:0},
+  {n:'Barça – Atlético : les 2 marquent',c:1.39,s:0}]};
+const LSK='paris_sys_v2',cp=o=>JSON.parse(JSON.stringify(o));
+let T={cur:0,list:[cp(DEF),cp(DEF56)]};
+try{const ls=JSON.parse(localStorage.getItem(LSK)||'null');
+  if(ls&&Array.isArray(ls.list)&&ls.list.length)T=ls;
+  else{const v1=JSON.parse(localStorage.getItem('paris_sys_v1')||'null');if(v1&&Array.isArray(v1.sel)&&v1.sel.length){v1.nom=v1.nom||'Ticket 3/4';T.list[0]=v1}}}catch(e){}
+if(!(T.cur>=0&&T.cur<T.list.length))T.cur=0;
+let S=T.list[T.cur];
+function save(){try{localStorage.setItem(LSK,JSON.stringify(T))}catch(e){}}
+function useT(i){T.cur=i;S=T.list[i];save();render()}
 function combos(n,k){const out=[],a=[];(function rec(i){if(a.length===k){out.push(a.slice());return}for(let j=i;j<n;j++){a.push(j);rec(j+1);a.pop()}})(0);return out}
 function binom(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r)}
 /* gain total (bonus compris si tout passe) quand l'ensemble "won" (masque) gagne et le reste perd */
@@ -234,6 +246,10 @@ function payout(cs,mask,n){let t=0;for(const c of cs){if(c.every(i=>mask&(1<<i))
 function render(){
   const n=S.sel.length;if(S.k>n)S.k=n;if(S.k<1)S.k=1;const k=S.k;
   const cs=combos(n,k),nc=cs.length,stake=nc*S.mise,full=(1<<n)-1;
+  const md=$('ymods');md.textContent='';
+  T.list.forEach((t,i)=>{const b=document.createElement('button');b.className='chip'+(i===T.cur?' on':'');b.textContent=t.nom||('Ticket '+(i+1));b.addEventListener('click',()=>useT(i));md.appendChild(b)});
+  if(T.list.length<8){const b=document.createElement('button');b.className='chip';b.textContent='+ Nouveau ticket';
+    b.addEventListener('click',()=>{T.list.push({nom:'Ticket '+(T.list.length+1),k:2,mise:1,bonus:0,sel:[{n:'Pari 1',c:1.5,s:0},{n:'Pari 2',c:1.5,s:0},{n:'Pari 3',c:1.5,s:0}]});useT(T.list.length-1)});md.appendChild(b)}
   $('yttl').textContent=k===n?'Combiné '+n+'/'+n:'Système '+k+'/'+n;
   /* puces */
   const ch=$('ychips');ch.textContent='';
@@ -259,7 +275,7 @@ function render(){
   else{$('ychn').textContent='1 chance sur '+(1/pk).toLocaleString('fr-FR',{maximumFractionDigits:1});$('ychp').textContent=pct(pk)}
   /* liste des paris */
   const sb=$('ysel');sb.textContent='';
-  S.sel.forEach((x,i)=>{const b=document.createElement('div');b.className='row'+(x.s===1?' on':x.s===2?' ko':'');b.setAttribute('role','button');
+  S.sel.forEach((x,i)=>{const b=document.createElement('div');b.className='row wr'+(x.s===1?' on':x.s===2?' ko':'');b.setAttribute('role','button');
     const st=x.s===1?'gagné ✓':x.s===2?'perdu ✕':'en attente';
     b.innerHTML='<span class="num">'+(i+1)+'</span><span class="mid"><div class="m"></div><div class="g"><span class="st">'+st+'</span> · chance '+pct(1/x.c)+'</div></span><span class="tot">'+fc(x.c)+'</span><button class="pen" aria-label="Modifier le pari '+(i+1)+'">✎</button>';
     b.querySelector('.m').textContent=x.n;
@@ -313,7 +329,7 @@ function render(){
    while(m<OBJ&&steps<60&&R>1){steps++;rowsM.push({i:steps,m,t:m*R});m*=R}
    $('ympal').textContent=R>1?steps+' paliers':'Impossible';
    $('ympc').textContent=R>1?'1 sur '+Math.round(Math.pow(prod,steps)).toLocaleString('fr-FR'):'';
-   $('ympe').textContent=R>1?'Avec la montante à cote 2,00 : 13 paliers. Ici chaque palier fait ×'+fc(R)+' si tout passe. Une erreur ne remet pas à zéro, mais tu récupères seulement '+Math.round(r1lo*100)+' à '+Math.round(r1hi*100)+' % de ta mise : '+(r1hi<1?'c\'est quand même une perte.':'tu peux être remboursé.')+(n-k>=2?'':' Deux erreurs : tout est perdu.'):'Avec ces cotes le système ne rapporte rien.';
+   $('ympe').textContent=R>1?'Avec la montante à cote 2,00 : 13 paliers. Ici chaque palier fait ×'+fc(R)+' si tout passe. Une erreur ne remet pas à zéro : tu récupères '+Math.round(r1lo*100)+' à '+Math.round(r1hi*100)+' % de ta mise, '+(r1hi<1?'c\'est quand même une perte.':r1lo>=1?'donc tu restes gagnant.':'parfois une perte, parfois un petit gain.')+(n-k>=2?'':' Deux erreurs : tout est perdu.'):'Avec ces cotes le système ne rapporte rien.';
    rowsM.forEach(p=>{const b=document.createElement('div');b.className='row wr';
      b.innerHTML='<span class="num">'+p.i+'</span><span class="mid"><div class="m">Mise '+eur(p.m)+'</div><div class="g">1 erreur : il reste '+eur(p.m*r1lo)+(Math.abs(r1hi-r1lo)>0.001?' à '+eur(p.m*r1hi):'')+'</div></span><span class="tot">'+eur(p.t)+'</span>';
      mo.appendChild(b)});
@@ -333,10 +349,10 @@ function field(id,lab,val,dec){return '<label for="'+id+'">'+lab+'</label><input
 function openSel(i){mode='sel';idx=i;const x=S.sel[i]||{n:'Pari '+(S.sel.length+1),c:1.5};
   $('ysht').textContent=i<0?'Nouveau pari':'Pari n°'+(i+1);
   f.innerHTML=field('yn','Nom du pari')+field('yc','Cote',0,1);$('yn').value=x.n;$('yc').value=fc(x.c);
-  $('ydelw').style.display=(i>=0&&S.sel.length>2)?'':'none';se.textContent='';sp.textContent='';sh.classList.add('on')}
-function openMise(){mode='mise';$('ysht').textContent='La mise';
-  f.innerHTML=field('ym','Mise par combinaison (€)',0,1)+field('yb','Bonus du bookmaker si tout passe (€), sinon 0',0,1);
-  $('ym').value=fc(S.mise);$('yb').value=fc(S.bonus);$('ydelw').style.display='none';se.textContent='';
+  $('ydel').textContent='Supprimer ce pari';$('ydelw').style.display=(i>=0&&S.sel.length>2)?'':'none';se.textContent='';sp.textContent='';sh.classList.add('on')}
+function openMise(){mode='mise';$('ysht').textContent='Le ticket';
+  f.innerHTML=field('ytn','Nom du ticket')+field('ym','Mise par combinaison (€)',0,1)+field('yb','Bonus du bookmaker si tout passe (€), sinon 0',0,1);
+  $('ytn').value=S.nom||'';$('ym').value=fc(S.mise);$('yb').value=fc(S.bonus);$('ydel').textContent='Supprimer ce ticket';$('ydelw').style.display=T.list.length>1?'':'none';se.textContent='';
   const pv=()=>{const m=num($('ym').value);const nc=binom(S.sel.length,S.k);sp.textContent=m>0?nc+' × '+eur(m)+' = '+eur(nc*m)+' misés':''};
   $('ym').addEventListener('input',pv);pv();sh.classList.add('on')}
 function close(){sh.classList.remove('on');mode=null}
@@ -348,9 +364,9 @@ $('yok').addEventListener('click',()=>{
   else if(mode==='mise'){const m=num($('ym').value),b=num($('yb').value)||0;
     if(!(m>0)){se.textContent='Mets une mise, par exemple 0,50';return}
     if(b<0){se.textContent='Le bonus ne peut pas être négatif';return}
-    S.mise=Math.round(m*100)/100;S.bonus=Math.round(b*100)/100}
+    S.mise=Math.round(m*100)/100;S.bonus=Math.round(b*100)/100;S.nom=$('ytn').value.trim()||S.nom}
   close();save();render()});
-$('ydel').addEventListener('click',()=>{if(S.sel.length>2){S.sel.splice(idx,1);if(S.k>=S.sel.length&&S.sel.length>2)S.k=S.sel.length-1}close();save();render()});
+$('ydel').addEventListener('click',()=>{if(mode==='mise'){if(T.list.length>1){T.list.splice(T.cur,1);close();useT(0)}return}if(S.sel.length>2){S.sel.splice(idx,1);if(S.k>=S.sel.length&&S.sel.length>2)S.k=S.sel.length-1}close();save();render()});
 $('yno').addEventListener('click',close);
 sh.addEventListener('click',e=>{if(e.target===sh)close()});
 $('yadd').addEventListener('click',()=>openSel(-1));
@@ -363,7 +379,7 @@ function tab(t){const s=t==='s';$('pSys').style.display=s?'':'none';wrapM.style.
   document.title=s?'Paris · Système':'Paris';try{localStorage.setItem(TK,t)}catch(e){}window.scrollTo(0,0)}
 $('tabM').addEventListener('click',()=>tab('m'));$('tabS').addEventListener('click',()=>tab('s'));
 render();let t0='m';try{t0=localStorage.getItem(TK)||'m'}catch(e){}tab(t0);
-window.__sys={S,render,payout,combos};
+window.__sys={T,render,payout,combos,useT};
 })();
 })();
 </script>
