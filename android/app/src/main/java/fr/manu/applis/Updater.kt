@@ -43,8 +43,9 @@ object Updater {
     }
 
     /** Numéro de la dernière version publiée, ou null sans réseau. Hors du fil principal. */
+    /** Chaque appli lit SON numéro (ex. Vente.version.txt), qui ne change que si son propre contenu a changé. */
     fun latestVersion(): Long? = try {
-        val c = open(BASE + "version.txt?t=" + System.currentTimeMillis())
+        val c = open(BASE + BuildConfig.APK_NAME + ".version.txt?t=" + System.currentTimeMillis())
         val txt = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }.trim()
         c.disconnect()
         txt.toLongOrNull()

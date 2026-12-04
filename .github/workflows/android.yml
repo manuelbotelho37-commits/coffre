@@ -113,23 +113,54 @@ jobs:
       - name: Build APKs
         run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assemblePluDebug
 
-      - name: Publier les APK (liens de téléchargement fixes)
+      - name: Publier seulement les APK dont le contenu a changé
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/coffre/debug/app-coffre-debug.apk Coffre.apk
-          cp app/build/outputs/apk/depenses/debug/app-depenses-debug.apk Depenses.apk
-          cp app/build/outputs/apk/vente/debug/app-vente-debug.apk Vente.apk
-          cp app/build/outputs/apk/poker/debug/app-poker-debug.apk Poker.apk
-          cp app/build/outputs/apk/classeur/debug/app-classeur-debug.apk Classeur.apk
-          cp app/build/outputs/apk/quotidien/debug/app-quotidien-debug.apk Quotidien.apk
-          cp app/build/outputs/apk/metrodo/debug/app-metrodo-debug.apk MetroDodo.apk
-          cp app/build/outputs/apk/courses/debug/app-courses-debug.apk Caddie.apk
-          cp app/build/outputs/apk/fusion/debug/app-fusion-debug.apk Fusion.apk
-          cp app/build/outputs/apk/paris/debug/app-paris-debug.apk Paris.apk
-          cp app/build/outputs/apk/plu/debug/app-plu-debug.apk PLU.apk
-          gh release view applis-android >/dev/null 2>&1 || gh release create applis-android --title "Applis Android" --notes "Coffre.apk, Depenses.apk et Vente.apk : les vraies applis, avec leurs données rangées dans l'appli."
-          gh release upload applis-android Coffre.apk Depenses.apk Vente.apk Poker.apk Classeur.apk Quotidien.apk MetroDodo.apk Caddie.apk Fusion.apk Paris.apk PLU.apk --clobber
-          # Numéro de version lu par le bandeau « Nouvelle version disponible » (envoyé en dernier, une fois les APK en ligne).
-          echo "$GITHUB_RUN_NUMBER" > version.txt
-          gh release upload applis-android version.txt --clobber
+          set -e
+          # Empreinte d'un dossier ou d'un fichier (contenu + noms), sans .git.
+          fp() { for x in "$@"; do (cd "$x" 2>/dev/null && find . -type f ! -path './.git/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) || sha256sum "$x"; done; }
+          # Partie commune à toutes les applis : le code Android, sans les dossiers propres à chaque appli.
+          # (seulement les fichiers suivis par git : rien de ce que le build fabrique)
+          commun=$({ git ls-files -z android ':!android/app/src'; git ls-files -z android/app/src/main; } | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
+          gh release view applis-android >/dev/null 2>&1 || gh release create applis-android --title "Applis Android" --notes "Les vraies applis de Manu, avec leurs données rangées dans l'appli."
+          rm -f empreintes-old.txt
+          gh release download applis-android -p empreintes.txt -O empreintes-old.txt 2>/dev/null || touch empreintes-old.txt
+          : > empreintes.txt
+          a_envoyer=""
+          # flavor | nom de l'APK | contenu de la page rangée dans l'appli
+          while IFS='|' read -r flavor nom sources; do
+            [ -z "$flavor" ] && continue
+            e=$( (echo "$commun"; fp "android/app/src/$flavor"; for src in $sources; do fp "$src"; done) | sha256sum | cut -c1-64)
+            echo "$nom $e" >> empreintes.txt
+            if grep -qx "$nom $e" empreintes-old.txt && gh release view applis-android --json assets --jq '.assets[].name' | grep -qx "$nom.version.txt"; then
+              echo "$nom : rien n'a changé, pas de nouvelle version."
+            else
+              echo "$nom : contenu changé, nouvelle version $GITHUB_RUN_NUMBER."
+              cp "android/app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk" "$nom.apk"
+              echo "$GITHUB_RUN_NUMBER" > "$nom.version.txt"
+              a_envoyer="$a_envoyer $nom.apk"
+            fi
+          done <<'LISTE'
+          coffre|Coffre|index.html manifest.webmanifest icon-192.png icon-512.png pdfjs fonts
+          depenses|Depenses|depenses-src
+          vente|Vente|vente-src
+          poker|Poker|
+          classeur|Classeur|classeur-src
+          quotidien|Quotidien|quotidien-src/app
+          metrodo|MetroDodo|
+          courses|Caddie|courses
+          fusion|Fusion|fusion2248
+          paris|Paris|paris
+          plu|PLU|plu-src
+          LISTE
+          if [ -n "$a_envoyer" ]; then
+            gh release upload applis-android $a_envoyer --clobber
+            # Numéros lus par le bandeau « Nouvelle version disponible » : envoyés après les APK.
+            gh release upload applis-android $(for f in $a_envoyer; do echo "${f%.apk}.version.txt"; done) --clobber
+            # Ancien numéro commun, encore lu par les applis pas encore mises à jour.
+            echo "$GITHUB_RUN_NUMBER" > version.txt
+            gh release upload applis-android version.txt --clobber
+          fi
+          gh release upload applis-android empreintes.txt --clobber
