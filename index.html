@@ -236,6 +236,24 @@ async function toggleKeep(){
     closeModal(); renderMain();
   }catch(e){ keepExp=0; renderKeep(); toast('Impossible sur cet appareil'); }
 }
+// Pause du code pendant 24 h : ensuite le code redevient obligatoire tout seul
+const pauseOn = () => askCode() && keepExp && keepExp>Date.now() && keepExp-Date.now() <= 25*3600*1000;
+function pauseBtnHtml(){
+  return pauseOn()
+    ? `<button class="setbtn" onclick="stopPause()">▶️ Remettre le code maintenant<small>Code en pause jusqu'à ${esc(fmtExp(keepExp))}.</small></button>`
+    : `<button class="setbtn" onclick="startPause()">⏸️ Mettre le code en pause 24 h<small>Pas de code pendant 24 h, puis il redevient obligatoire tout seul.</small></button>`;
+}
+async function startPause(){
+  try{
+    try{localStorage.setItem('coffre_ask_code','1');}catch(e){}
+    keepExp = Date.now()+24*3600*1000; await setKeep(true);
+    closeModal(); renderMain(); toast('⏸️ Code en pause jusqu\'à '+fmtExp(keepExp));
+  }catch(e){ keepExp=0; toast('Impossible sur cet appareil'); }
+}
+async function stopPause(){
+  try{ await setKeep(false); }catch(e){}
+  closeModal(); renderMain(); toast('Le code est de nouveau demandé');
+}
 function renderKeep(){
   const el=$('#keepRow'); if(!el) return;
   el.innerHTML = `<div><b>Ne plus demander le code</b><span>${keepExp ? (keepExp-Date.now() > 400*24*3600*1000 ? 'Activé : le Coffre s\'ouvre sans code. Quiconque a ton téléphone peut l\'ouvrir. Garde quand même ton code sur papier : il sert pour remettre une sauvegarde.' : 'Actif jusqu\'à '+esc(fmtExp(keepExp))+'. Le code n\'est pas demandé.') : 'Désactivé : le code est demandé après 2 minutes d\'inactivité.'}</span></div><div class="sw ${keepExp?'on':''}"><i></i></div>`;
@@ -1357,6 +1375,7 @@ function openSettings(){
     <button class="setbtn" onclick="importOldForm()">📥 Ajouter les notes d'un autre Coffre<small>Ajoute ses dossiers sans rien effacer ici.</small></button>
     <button class="setbtn" onclick="copyForOther()">📋 Copier tout pour un autre Coffre<small>Ensuite, dans l'autre Coffre : ⚙️ puis « Ajouter les notes d'un autre Coffre ».</small></button>
     <button class="setbtn" onclick="toggleKeep()">${askCode()?'🔓 Ne plus demander de code<small>Le Coffre s\'ouvrira directement.</small>':'🔒 Ajouter un code<small>Le Coffre demandera ton code secret à chaque ouverture.</small>'}</button>
+    ${pauseBtnHtml()}
     <button class="setbtn" onclick="changePwForm()">🔑 Changer le code secret</button>
     <button class="setbtn" onclick="doBackupFull()">💾 Faire une sauvegarde<small>Textes, photos et fichiers, le tout chiffré. Le fichier peut être gros.</small></button>
     <button class="setbtn" onclick="document.getElementById('restFile').click()">♻️ Restaurer une sauvegarde<small>L'appli reconnaît toute seule le fichier de sauvegarde.</small></button>

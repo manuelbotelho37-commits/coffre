@@ -1,4 +1,4 @@
-const CACHE='coffre-v24';
+const CACHE='coffre-v25';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./fonts/fonts.css','./fonts/CormorantGaramond-latin.woff2','./fonts/SourceSans3-latin.woff2','./pdfjs/pdf.min.mjs','./pdfjs/pdf.worker.min.mjs'];
 // lecteur de PDF : polices et décodeurs gardés sur le téléphone pour lire sans internet
 const EXTRA=['./pdfjs/wasm/openjpeg.wasm','./pdfjs/wasm/jbig2.wasm','./pdfjs/wasm/qcms_bg.wasm','./pdfjs/wasm/openjpeg_nowasm_fallback.js','./pdfjs/wasm/jbig2_nowasm_fallback.js',
