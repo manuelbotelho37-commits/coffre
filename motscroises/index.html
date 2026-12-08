@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<title>Mots croisés</title>
+<meta name="claude:search" content="Jeu de mots croisés en français pour téléphone, avec des grilles générées à chaque partie et cinq niveaux qui montent selon les progrès. On touche une case, on tape avec le clavier à l'écran, on peut demander une lettre ou vérifier. Thème noir et or, comme un carnet de jeux luxueux.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* VOICE: calme, encourageant, lisible ; jamais pressant
+   IDEA: un carnet de mots croisés relié noir, lettres dorées
+   PICTURE: la grille elle-même, grande, en haut ; la définition en cours en bandeau doré
+   COLOUR and TYPE: thème or de Manu (noir #0c0c0e, or #d4a94e, crème) ; Cormorant Garamond titres, Source Sans 3 texte
+   LAYOUT: barre du niveau, grille, définition + clavier AZERTY fixés en bas, liste des définitions dessous */
+:root{color-scheme:dark;--bg:#0c0c0e;--paper:#17171a;--cell:#1f1e1c;--ink:#f3ead6;--mut:#a69c86;--line:#4a4334;--gold:#d4a94e;--gold2:#e2c275;--gdim:#8f7331;--hl:#3b311d;--sel:#d4a94e;--ok:#5f9e79;--bad:#e07a70;--key:#26241f;--keyon:#3b3628}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 "Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#17171a,#0c0c0e);border-bottom:1px solid var(--gdim);color:var(--ink);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+.top h1{font:700 28px/1 "Cormorant Garamond",serif;margin:0;flex:1;color:var(--gold2)}
+.top h1 small{display:block;font:400 14px/1.2 "Source Sans 3",system-ui,sans-serif;color:var(--mut);margin-top:4px}
+.chip{background:var(--key);border:1px solid var(--gdim);border-radius:999px;padding:8px 14px;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--gold2)}
+main{max-width:560px;margin:0 auto;padding:14px 12px calc(var(--dock,260px) + 20px)}
+.board{background:var(--paper);border:1px solid #33302a;border-radius:14px;padding:10px;box-shadow:0 10px 30px #0008}
+.grid{display:grid;gap:0;margin:0 auto;touch-action:manipulation}
+.c{position:relative;aspect-ratio:1;border:1px solid var(--line);margin:0 -1px -1px 0;background:var(--cell);display:flex;align-items:center;justify-content:center;font-weight:700;text-transform:uppercase;color:var(--ink)}
+.c.x{background:transparent;border-color:transparent}
+.c.w{background:var(--hl)}.c.s{background:var(--sel);color:#17140c}.c.s i{color:#3b311d}
+.c.g{color:var(--gold2)}.c.g::after{content:"";position:absolute;inset:auto 3px 3px auto;width:5px;height:5px;border-radius:50%;background:var(--gold);opacity:.7}.c.s.g{color:#17140c}
+.c.bad{color:var(--bad)}.c.bad::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:var(--bad);transform:rotate(-35deg)}
+.c.good{color:var(--gold2)}
+.c i{position:absolute;top:1px;left:3px;font-style:normal;font-size:max(10px,calc(var(--cs) * .27));font-weight:400;line-height:1;color:var(--mut)}
+.c b{font-size:calc(var(--cs) * .58);line-height:1}
+.done .c:not(.x){animation:pop .5s ease both;animation-delay:calc(var(--d) * 25ms)}
+@keyframes pop{50%{background:var(--gold);color:#17140c}}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.btn{min-height:48px;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gdim);font-weight:700;font-size:16px;padding:6px 8px;line-height:1.15}
+.btn.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#17140c;box-shadow:none}
+.msg{min-height:24px;margin:10px 2px 0;color:var(--mut);font-size:16px}
+.msg.ok{color:var(--ok);font-weight:700}
+h2{font:700 24px/1.1 "Cormorant Garamond",serif;color:var(--gold2);margin:24px 2px 8px}
+.list{list-style:none;margin:0;padding:0;background:var(--paper);border-radius:14px;overflow:hidden}
+.list li{padding:12px 14px;border-top:1px solid #33302a;display:flex;gap:10px;font-size:17px}
+.list li:first-child{border-top:0}
+.list li.on{background:var(--hl);box-shadow:inset 3px 0 0 var(--gold)}.list li.fin{color:var(--mut);text-decoration:line-through;text-decoration-color:#5b678580}
+.list li b{flex:none;width:2.2em;color:var(--gold)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--paper);border-top:1px solid var(--gdim);box-shadow:0 -6px 24px #0009;padding:8px 6px calc(env(safe-area-inset-bottom) + 8px)}
+.clue{max-width:560px;margin:0 auto 8px;display:flex;align-items:center;gap:6px}
+.clue p{flex:1;margin:0;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#17140c;border-radius:12px;padding:10px 12px;font-size:18px;font-weight:700;line-height:1.3;min-height:52px;display:flex;align-items:center}
+.clue p span{font-weight:400;margin-left:6px;color:#17140ccc;white-space:nowrap}
+.arr{width:44px;height:52px;border-radius:12px;background:var(--key);color:var(--gold2);font-size:22px;font-weight:700;flex:none}
+.kb{max-width:560px;margin:0 auto;display:grid;gap:6px}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1 1 0;max-width:52px;height:50px;border-radius:9px;background:var(--key);color:var(--ink);font-size:20px;font-weight:700;box-shadow:inset 0 -2px 0 #0006}
+.k:active{background:var(--gold);color:#17140c}.k.wide{color:var(--gold2)}
+.k.wide{flex:1.6 1 0;max-width:84px;font-size:16px}
+.veil{position:fixed;inset:0;z-index:20;background:#000b;display:none;align-items:center;justify-content:center;padding:18px}
+.veil.on{display:flex}
+.card{background:var(--paper);border:1px solid var(--gdim);border-radius:18px;max-width:420px;width:100%;padding:22px 20px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px #0005}
+.card h3{font:700 34px/1.05 "Cormorant Garamond",serif;color:var(--gold2);margin:0 0 6px}
+.card p{margin:8px 0}
+.stars{font-size:40px;letter-spacing:6px;color:var(--sel);margin:6px 0}
+.stars .off{color:#3a3730}
+.meter{height:14px;border-radius:99px;background:var(--key);overflow:hidden;margin:6px 0 4px}
+.meter>div{height:100%;background:linear-gradient(90deg,var(--gdim),var(--gold2));border-radius:99px;transition:width .6s}
+.row{display:flex;gap:10px;margin-top:16px}.row .btn{flex:1}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+.lv button{min-height:52px;border-radius:12px;background:var(--key);color:var(--ink);font-weight:700;font-size:20px}
+.lv button.cur{background:var(--gold);color:#17140c}
+.lv button:disabled{opacity:.35}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat div{background:var(--bg);border-radius:12px;padding:10px;text-align:center;font-size:14px;color:var(--mut)}
+.stat b{display:block;font:700 30px/1.1 "Cormorant Garamond",serif;color:var(--gold2)}
+@media (prefers-reduced-motion:reduce){.done .c:not(.x){animation:none}.meter>div{transition:none}}
+@media (max-width:370px){.k{height:46px;font-size:18px}.clue p{font-size:16px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Mots croisés<small id="sub">Niveau 1 · Découverte</small></h1>
+  <button class="chip" id="bProg" aria-label="Ma progression">★ <span id="chipTxt">0</span></button>
+</header>
+<main>
+  <div class="board"><div class="grid" id="grid"></div></div>
+  <p class="msg" id="msg"></p>
+  <div class="tools">
+    <button class="btn" id="bHint">Une lettre</button>
+    <button class="btn" id="bCheck">Vérifier</button>
+    <button class="btn" id="bWord">Voir le mot</button>
+  </div>
+  <h2>Horizontalement →</h2><ul class="list" id="lH"></ul>
+  <h2>Verticalement ↓</h2><ul class="list" id="lV"></ul>
+  <div class="tools" style="grid-template-columns:1fr 1fr;margin-top:18px">
+    <button class="btn" id="bNew">Nouvelle grille</button>
+    <button class="btn" id="bProg2">Ma progression</button>
+  </div>
+</main>
+<div class="dock" id="dock">
+  <div class="clue"><button class="arr" id="bPrev" aria-label="Définition précédente">‹</button><p id="clue">Touche une case pour commencer</p><button class="arr" id="bNext" aria-label="Définition suivante">›</button></div>
+  <div class="kb" id="kb"></div>
+</div>
+<div class="veil" id="veil"><div class="card" id="card"></div></div>
+<script>
+{
+// ---------- Banque de mots : MOT|définition (sans accents dans la grille) ----------
+const BANK=[
+`CHAT|Animal domestique qui miaule
+CHIEN|Animal qui aboie
+LUNE|Elle brille dans le ciel la nuit
+PAIN|On l'achète à la boulangerie
+LAIT|Boisson blanche donnée par la vache
+MER|Grande étendue d'eau salée
+ROSE|Fleur qui a des épines
+ARBRE|Il a un tronc et des branches
+POMME|Fruit rouge ou vert qu'on croque
+NEZ|Il est au milieu du visage
+MAIN|Elle a cinq doigts
+PIED|On le met dans la chaussure
+LIT|Meuble où l'on dort
+TABLE|Meuble où l'on mange
+CHAISE|On s'assoit dessus
+PORTE|On l'ouvre pour entrer
+VELO|Il a deux roues et des pédales
+TRAIN|Il roule sur des rails
+AVION|Il vole dans le ciel avec des passagers
+BATEAU|Il flotte sur l'eau
+NEIGE|Flocons blancs de l'hiver
+PLUIE|Elle tombe des nuages
+VENT|Il fait tourner les éoliennes
+ETE|Saison la plus chaude
+HIVER|Saison la plus froide
+ROUGE|Couleur de la tomate
+VERT|Couleur de l'herbe
+BLEU|Couleur du ciel quand il fait beau
+NOIR|Couleur du charbon
+JAUNE|Couleur du citron
+OEUF|La poule le pond
+MIEL|Les abeilles le fabriquent
+SEL|On en met un peu sur les frites
+SUCRE|Il rend le café plus doux
+LIVRE|On le lit page après page
+STYLO|Il sert à écrire à l'encre
+CLE|Elle ouvre la serrure
+FEU|Il brûle dans la cheminée
+EAU|On la boit quand on a soif
+OURS|Gros animal brun qui dort tout l'hiver
+LION|Le roi des animaux
+VACHE|Elle fait « meuh »
+POULE|Elle fait « cot-cot »
+CANARD|Il fait « coin-coin »
+LAPIN|Il a de longues oreilles et aime les carottes
+ROI|Il porte une couronne
+DENT|On la brosse matin et soir
+BRAS|Il va de l'épaule à la main
+TETE|Partie du corps qui porte les cheveux
+JOUR|Le contraire de la nuit
+NUIT|On y voit les étoiles
+AMI|Personne qu'on aime bien
+MAISON|On y habite
+JARDIN|On y fait pousser fleurs et légumes
+SOUPE|Plat chaud qu'on mange à la cuillère
+GATEAU|On y souffle les bougies d'anniversaire
+DIX|Cinq plus cinq
+DEUX|Un plus un
+LUNDI|Premier jour de la semaine
+MIDI|Il est douze heures
+SAC|On y range ses affaires pour sortir
+BOL|On y verse le café du matin
+NID|Maison de l'oiseau
+ILE|Terre entourée d'eau
+BEBE|Tout petit enfant
+CHAUD|Le contraire de froid
+PETIT|Le contraire de grand`,
+`SOLEIL|Étoile qui nous éclaire le jour
+ORANGE|Fruit et couleur à la fois
+CITRON|Fruit jaune et acide
+FROMAGE|Le camembert en est un
+CAROTTE|Légume orange que le lapin adore
+CERISE|Petit fruit rouge avec un noyau
+FRAISE|Fruit rouge du printemps, servi avec de la crème
+AUTOMNE|Saison où tombent les feuilles
+RIVIERE|Cours d'eau plus petit qu'un fleuve
+PLAGE|On y bronze au bord de la mer
+SAPIN|Arbre qu'on décore à Noël
+CADEAU|On le trouve sous le sapin
+ETOILE|Elle brille la nuit dans le ciel
+NUAGE|Il est blanc ou gris dans le ciel
+ORAGE|Pluie avec éclairs et tonnerre
+GUITARE|Instrument à six cordes
+PIANO|Instrument à touches noires et blanches
+TAMBOUR|On tape dessus pour marquer le rythme
+MEDECIN|Il soigne les malades
+FACTEUR|Il apporte le courrier
+CUISINE|Pièce où l'on prépare les repas
+SALON|Pièce où l'on reçoit les invités
+FENETRE|On l'ouvre pour aérer
+TOIT|Il couvre la maison
+MIROIR|On s'y regarde
+HORLOGE|Elle indique l'heure au mur
+CHAPEAU|On le porte sur la tête
+ECHARPE|On l'enroule autour du cou en hiver
+GANT|Il protège la main du froid
+BOTTE|Chaussure haute pour la pluie
+CHEVAL|On peut monter dessus et galoper
+MOUTON|Il donne de la laine
+COCHON|Animal rose qui aime la boue
+SINGE|Il grimpe aux arbres et mange des bananes
+TIGRE|Grand félin à rayures
+ZEBRE|Il ressemble à un cheval rayé noir et blanc
+GIRAFE|Animal au très long cou
+SOURIS|Petit rongeur que le chat chasse
+ABEILLE|Elle fait du miel
+TORTUE|Animal lent avec une carapace
+PARIS|Capitale de la France
+EUROPE|Continent où se trouve la France
+PIZZA|Spécialité italienne ronde
+CREPE|Fine galette qu'on fait sauter à la Chandeleur
+SALADE|On l'assaisonne avec une vinaigrette
+CAFE|Boisson noire du matin
+THE|Boisson chaude faite de feuilles infusées
+SAMEDI|Jour avant dimanche
+MARDI|Jour après lundi
+JANVIER|Premier mois de l'année
+JUILLET|Mois de la fête nationale française
+JOURNAL|On le lit pour avoir les nouvelles
+LETTRE|On la glisse dans une enveloppe
+TIMBRE|On le colle sur l'enveloppe
+ECOLE|Lieu où les enfants apprennent
+CRAYON|On le taille pour dessiner
+VALISE|On la prépare pour partir en voyage
+ROUTE|Les voitures roulent dessus
+PONT|Il permet de traverser une rivière
+EGLISE|On y entend sonner les cloches
+MARCHE|On y achète fruits et légumes en plein air
+PANIER|On le porte au bras pour faire les courses
+SOURIRE|Expression joyeuse du visage
+DOUZE|Une douzaine
+CENT|Dix fois dix
+MINUTE|Soixante secondes`,
+`MONTAGNE|Grande élévation de terrain, comme le mont Blanc
+LUNETTES|Elles aident à mieux voir
+DIMANCHE|Dernier jour de la semaine
+PARAPLUIE|On l'ouvre quand il pleut
+OCEAN|Très grande étendue d'eau salée, comme l'Atlantique
+DESERT|Étendue de sable très sèche
+VOLCAN|Montagne qui peut cracher de la lave
+FORET|Ensemble de très nombreux arbres
+SOUVENIR|Image du passé qu'on garde en tête
+MEMOIRE|Faculté de se rappeler
+SILENCE|Absence de bruit
+COURAGE|Qualité de celui qui affronte sa peur
+PATIENCE|Qualité de celui qui sait attendre
+VOYAGE|Déplacement vers un endroit lointain
+VACANCES|Période de repos, souvent l'été
+PROMENADE|Petite marche pour le plaisir
+JARDINIER|Il entretient les plantes
+POMPIER|Il éteint les incendies
+BOULANGER|Il fait le pain
+PECHEUR|Il attrape des poissons
+PEINTRE|Artiste qui travaille au pinceau
+BOUGIE|Petite lumière avec une mèche
+ARMOIRE|Grand meuble où l'on range les vêtements
+TAPIS|On le pose sur le sol
+COUSSIN|Petit oreiller du canapé
+TELEPHONE|On l'utilise pour appeler
+DAUPHIN|Mammifère marin très intelligent
+BALEINE|Le plus grand animal marin
+REQUIN|Poisson aux dents redoutables
+ECUREUIL|Petit animal roux qui cache des noisettes
+HIBOU|Oiseau de nuit qui hulule
+PAPILLON|Insecte aux ailes colorées, ancienne chenille
+ESCARGOT|Il porte sa coquille sur son dos
+NOVEMBRE|Onzième mois de l'année
+DECEMBRE|Mois de Noël
+PRINTEMPS|Saison où les fleurs repoussent
+ESPAGNE|Pays voisin dont la capitale est Madrid
+ITALIE|Pays en forme de botte
+LONDRES|Capitale de l'Angleterre
+MARSEILLE|Grande ville portuaire du sud de la France
+BORDEAUX|Ville du vin, sur la Garonne
+LOIRE|Plus long fleuve de France
+SEINE|Fleuve qui traverse Paris
+CHOCOLAT|Douceur faite à partir du cacao
+BAGUETTE|Pain long typiquement français
+CONFITURE|On la tartine, faite de fruits et de sucre
+OMELETTE|Plat fait d'œufs battus
+DESSERT|Il vient à la fin du repas
+VIOLON|Instrument à cordes joué avec un archet
+TROMPETTE|Instrument à vent en cuivre
+DANSE|Mouvements du corps en musique
+CHANSON|On la fredonne`,
+`GRENOUILLE|Elle coasse au bord de la mare
+CHAMPIGNON|On le cueille en forêt à l'automne
+TELEVISION|On y regarde le journal du soir
+HORIZON|Ligne où le ciel semble toucher la terre
+BOUSSOLE|Son aiguille indique le nord
+SABLIER|Il mesure le temps grain par grain
+PHARE|Tour qui guide les bateaux la nuit
+ANCRE|On la jette pour immobiliser le bateau
+CHATEAU|Demeure de roi ou de seigneur
+MUSEE|On y admire des œuvres d'art
+THEATRE|On y assiste à une pièce
+ROMAN|Long récit en prose
+POETE|Il écrit des vers
+NAPOLEON|Empereur des Français
+MOLIERE|Auteur du « Malade imaginaire »
+ALPHABET|Les lettres de A à Z
+ENIGME|Devinette à résoudre
+SAGESSE|Qualité de celui qui réfléchit avant d'agir
+NOSTALGIE|Regret un peu triste du passé
+HARMONIE|Accord parfait entre des éléments
+TOURNESOL|Grande fleur jaune qui suit le soleil
+LAVANDE|Plante violette et parfumée de Provence
+OLIVIER|Arbre méditerranéen qui donne des olives
+VENDANGE|Récolte du raisin
+MOISSON|Récolte des céréales
+AUBE|Lever du jour
+CREPUSCULE|Moment où le jour tombe
+ORCHESTRE|Ensemble de musiciens dirigé par un chef
+PARTITION|Musique écrite sur des portées
+ARCHIPEL|Groupe d'îles
+GLACIER|Rivière de glace en montagne
+CASCADE|Chute d'eau
+PELICAN|Oiseau au bec en forme de poche
+HERISSON|Petit animal couvert de piquants
+CIGOGNE|Grand échassier qui apporterait les bébés
+MERCURE|Planète la plus proche du Soleil
+SATURNE|Planète entourée d'anneaux
+JUPITER|Plus grosse planète du système solaire
+PYRAMIDE|Tombeau des pharaons
+TRESOR|Coffre rempli d'or et de bijoux
+HORLOGER|Il répare les montres
+BIBERON|Bouteille pour nourrir le bébé
+SERRURE|On y glisse la clé
+GRENIER|Pièce sous le toit où l'on entasse les souvenirs`,
+`EPHEMERE|Qui ne dure qu'un instant
+ALTRUISME|Amour désintéressé des autres
+METAPHORE|Image qui compare sans dire « comme »
+PALINDROME|Mot qui se lit dans les deux sens
+ANAGRAMME|« Niche » l'est de « chien »
+RADAR|Palindrome qui repère les avions
+KAYAK|Palindrome qui flotte
+LABYRINTHE|Dédale où l'on se perd
+ODYSSEE|Long voyage plein d'aventures, comme celui d'Ulysse
+MIRAGE|Illusion d'optique dans le désert
+ECLIPSE|La Lune cache le Soleil
+ZENITH|Point le plus haut du ciel
+NADIR|Le contraire du zénith
+ORACLE|Réponse des dieux, à Delphes par exemple
+PEGASE|Cheval ailé de la mythologie
+MINOTAURE|Mi-homme mi-taureau du labyrinthe
+SPHINX|Il posait des énigmes près de Thèbes
+ACROPOLE|Colline sacrée d'Athènes
+VERSAILLES|Château du Roi-Soleil
+PASTEUR|Savant du vaccin contre la rage
+CURIE|Marie, deux fois prix Nobel
+ENLUMINURE|Décor peint des manuscrits anciens
+QUIETUDE|Calme, tranquillité de l'esprit
+SOLITUDE|État de celui qui est seul
+INSOMNIE|Elle empêche de dormir
+REVERIE|Rêve éveillé
+MELANCOLIE|Tristesse vague et douce
+BAROMETRE|Il mesure la pression de l'air
+ALCHIMIE|Quête de la pierre philosophale
+SAFRAN|Épice très chère tirée d'un crocus
+CANNELLE|Épice en bâtons au parfum chaud
+GINGEMBRE|Racine piquante de la cuisine asiatique
+MUSCADE|Noix qu'on râpe sur la purée
+QUIPROQUO|Malentendu où l'on prend l'un pour l'autre
+DILEMME|Choix difficile entre deux options
+ARPENTER|Parcourir à grands pas
+FLANER|Se promener sans but
+MURMURER|Parler tout bas
+CHUCHOTER|Parler à l'oreille, à voix basse
+NOSTALGIQUE|Qui regrette le passé
+ORIGAMI|Art japonais du papier plié
+HAIKU|Petit poème japonais de trois vers
+ESTUAIRE|Embouchure large d'un fleuve
+OASIS|Point d'eau dans le désert`].map(t=>t.split('\n').map(l=>{const[w,c]=l.split('|');return{w:w.trim(),c:c.trim()}}).filter(o=>o.w.length<=10));
+
+const LEVELS=[
+  {name:'Découverte',n:5,give:true},
+  {name:'Facile',n:6,give:false},
+  {name:'Moyen',n:7,give:false},
+  {name:'Confirmé',n:8,give:false},
+  {name:'Expert',n:9,give:false}];
+const GOAL=3; // grilles réussies (2 étoiles ou plus) pour monter d'un niveau
+const MAXW=10,MAXH=12;
+const KP='mots-croises-progres',KG='mots-croises-grille';
+
+// ---------- Mémoire ----------
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let P=Object.assign({level:1,unlocked:1,ok:0,total:0,stars:0,secs:0,hist:[],recent:[]},load(KP,{}));
+
+// ---------- Fabrication d'une grille ----------
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function tryBuild(pool,n){
+  const g=new Map(),K=(r,c)=>r+','+c,pl=[];
+  let r0=0,r1=0,c0=0,c1=0;
+  const fits=(w,r,c,d)=>{
+    const dr=d?1:0,dc=d?0:1,L=w.length;
+    const nr0=Math.min(r0,r),nc0=Math.min(c0,c),nr1=Math.max(r1,r+dr*(L-1)),nc1=Math.max(c1,c+dc*(L-1));
+    if(pl.length&&(nc1-nc0+1>MAXW||nr1-nr0+1>MAXH))return -1;
+    if(g.has(K(r-dr,c-dc))||g.has(K(r+dr*L,c+dc*L)))return -1;
+    let x=0;
+    for(let i=0;i<L;i++){
+      const rr=r+dr*i,cc=c+dc*i,e=g.get(K(rr,cc));
+      if(e){if(e.ch!==w[i]||e[d])return -1;x++}
+      else if(g.has(K(rr+dc,cc+dr))||g.has(K(rr-dc,cc-dr)))return -1;
+    }
+    return x;
+  };
+  const put=(o,r,c,d)=>{
+    const dr=d?1:0,dc=d?0:1;
+    for(let i=0;i<o.w.length;i++){const k=K(r+dr*i,c+dc*i);const e=g.get(k)||{ch:o.w[i]};e[d]=1;g.set(k,e)}
+    r0=Math.min(r0,r);c0=Math.min(c0,c);r1=Math.max(r1,r+dr*(o.w.length-1));c1=Math.max(c1,c+dc*(o.w.length-1));
+    pl.push({w:o.w,c:o.c,r,col:c,d});
+  };
+  const first=pool[0];put(first,0,0,0);r1=0;c1=first.w.length-1;
+  for(const o of pool.slice(1)){
+    if(pl.length>=n)break;
+    if(pl.some(p=>p.w===o.w))continue;
+    let best=[],bs=0;
+    for(const[k,e]of g){
+      const[r,c]=k.split(',').map(Number);
+      for(let i=0;i<o.w.length;i++){
+        if(o.w[i]!==e.ch)continue;
+        for(const d of[0,1]){
+          if(e[d])continue;
+          const rr=d?r-i:r,cc=d?c:c-i,x=fits(o.w,rr,cc,d);
+          if(x<1)continue;
+          if(x>bs){bs=x;best=[[rr,cc,d]]}else if(x===bs)best.push([rr,cc,d]);
+        }
+      }
+    }
+    if(best.length){const[rr,cc,d]=best[Math.random()*best.length|0];put(o,rr,cc,d)}
+  }
+  if(pl.length<n)return null;
+  const H=r1-r0+1,W=c1-c0+1;
+  pl.forEach(p=>{p.r-=r0;p.col-=c0});
+  let cross=0;for(const e of g.values())if(e[0]&&e[1])cross++;
+  return{W,H,words:pl,score:cross*6-W*H/4+(W<=8?4:0)};
+}
+function makePuzzle(lv){
+  const L=LEVELS[lv-1],bank=BANK[lv-1].concat(lv>2?BANK[lv-2].filter(o=>o.w.length>=5).slice(0,12):[]);
+  const recent=new Set(P.recent||[]);
+  let best=null;
+  for(let n=L.n;n>=3&&!best;n--){
+    for(let a=0;a<120;a++){
+      const fresh=bank.filter(o=>!recent.has(o.w)),src=fresh.length>=n+6?fresh:bank;
+      const pool=shuffle(src.slice()).slice(0,n+14);
+      pool.sort((x,y)=>y.w.length-x.w.length+(Math.random()-.5)*3);
+      const b=tryBuild(pool,n);
+      if(b&&(!best||b.score>best.score))best=b;
+    }
+  }
+  // numérotation
+  const starts=[...new Set(best.words.map(p=>p.r*100+p.col))].sort((a,b)=>a-b);
+  best.words.forEach(p=>{p.num=starts.indexOf(p.r*100+p.col)+1});
+  best.words.sort((a,b)=>a.d-b.d||a.num-b.num);
+  const cells={};
+  best.words.forEach((p,wi)=>{for(let i=0;i<p.w.length;i++){const r=p.r+(p.d?i:0),c=p.col+(p.d?0:i),k=r+','+c;(cells[k]=cells[k]||{ch:p.w[i],ws:[]}).ws.push(wi)}});
+  const fill={},given={};
+  if(L.give)best.words.forEach(p=>{const k=p.r+','+p.col;fill[k]=p.w[0];given[k]=1});
+  return{lv,W:best.W,H:best.H,words:best.words,fill,given,hints:0,reveals:0,checks:0,secs:0,done:false};
+}
+
+// ---------- État de la partie ----------
+let G=load(KG,null),cells={},cur=null,dir=0,wIdx=0;
+const $=id=>document.getElementById(id);
+function index(){
+  cells={};
+  G.words.forEach((p,wi)=>{for(let i=0;i<p.w.length;i++){const r=p.r+(p.d?i:0),c=p.col+(p.d?0:i),k=r+','+c;(cells[k]=cells[k]||{ch:p.w[i],ws:[]}).ws.push(wi)}});
+}
+function newGame(){
+  G=makePuzzle(P.level);index();
+  P.recent=(P.recent||[]).concat(G.words.map(p=>p.w)).slice(-60);save(KP,P);
+  save(KG,G);select(G.words[0],true);render();
+}
+const wordCells=p=>Array.from(p.w,(_,i)=>(p.r+(p.d?i:0))+','+(p.col+(p.d?0:i)));
+function select(p,firstEmpty){
+  wIdx=G.words.indexOf(p);dir=p.d;
+  const cs=wordCells(p);
+  cur=firstEmpty?(cs.find(k=>!G.fill[k])||cs[0]):cur;
+}
+function tapCell(k){
+  const e=cells[k];if(!e)return;
+  if(k===cur&&e.ws.length>1){const o=e.ws.find(i=>i!==wIdx);wIdx=o;dir=G.words[o].d}
+  else{cur=k;const same=e.ws.find(i=>G.words[i].d===dir);wIdx=same??e.ws[0];dir=G.words[wIdx].d}
+  render();
+}
+function step(back){
+  const cs=wordCells(G.words[wIdx]);let i=cs.indexOf(cur);
+  if(!back){for(let j=i+1;j<cs.length;j++)if(!G.given[cs[j]]){cur=cs[j];return}
+    // mot rempli : passer au mot suivant non terminé
+    if(cs.every(k=>G.fill[k])){const nx=nextWord(1,true);if(nx){select(nx,true)}}}
+  else{for(let j=i-1;j>=0;j--)if(!G.given[cs[j]]){cur=cs[j];return}}
+}
+function nextWord(s,onlyOpen){
+  const n=G.words.length;
+  for(let t=1;t<=n;t++){const p=G.words[(wIdx+s*t+n*n)%n];if(!onlyOpen||wordCells(p).some(k=>!G.fill[k]))return p}
+  return null;
+}
+function type(ch){
+  if(G.done||!cur)return;
+  if(!G.given[cur]){G.fill[cur]=ch;delete G.bad?.[cur]}
+  step(false);after();
+}
+function erase(){
+  if(G.done||!cur)return;
+  if(G.fill[cur]&&!G.given[cur]){delete G.fill[cur]}
+  else{step(true);if(!G.given[cur])delete G.fill[cur]}
+  if(G.bad)delete G.bad[cur];
+  after();
+}
+function after(){save(KG,G);render();checkFull()}
+function checkFull(){
+  const ks=Object.keys(cells);
+  if(!ks.every(k=>G.fill[k]))return;
+  const wrong=ks.filter(k=>G.fill[k]!==cells[k].ch);
+  if(!wrong.length)return win();
+  G.bad={};wrong.forEach(k=>G.bad[k]=1);save(KG,G);render();
+  say(wrong.length===1?'Presque ! Une lettre est à corriger (barrée en rouge).':'Presque ! '+wrong.length+' lettres sont à corriger (barrées en rouge).');
+}
+function say(t,ok){const m=$('msg');m.textContent=t;m.className='msg'+(ok?' ok':'')}
+
+// ---------- Aides ----------
+function hint(){
+  if(G.done)return;
+  const p=G.words[wIdx],cs=wordCells(p);
+  const k=(cur&&G.fill[cur]!==cells[cur].ch)?cur:cs.find(k=>G.fill[k]!==cells[k].ch);
+  if(!k)return say('Ce mot est déjà juste. Choisis-en un autre.');
+  G.fill[k]=cells[k].ch;G.given[k]=1;G.hints++;if(G.bad)delete G.bad[k];
+  cur=k;step(false);say('Une lettre offerte.');after();
+}
+function reveal(){
+  if(G.done)return;
+  const p=G.words[wIdx];let n=0;
+  wordCells(p).forEach(k=>{if(G.fill[k]!==cells[k].ch){G.fill[k]=cells[k].ch;G.given[k]=1;n++;if(G.bad)delete G.bad[k]}});
+  if(!n)return say('Ce mot est déjà juste.');
+  G.reveals++;G.hints+=n;say('Voici le mot : '+p.w+'.');
+  const nx=nextWord(1,true);if(nx)select(nx,true);after();
+}
+function check(){
+  if(G.done)return;
+  G.bad={};let wrong=0,good=0;
+  for(const k in cells){if(!G.fill[k])continue;if(G.fill[k]!==cells[k].ch){G.bad[k]=1;wrong++}else good++}
+  G.checks++;save(KG,G);render();
+  say(wrong?`${good} lettre${good>1?'s':''} juste${good>1?'s':''}, ${wrong} à corriger (barrée${wrong>1?'s':''} en rouge).`:good?'Tout ce que tu as écrit est juste, continue !':'Écris quelques lettres d’abord.',!wrong&&good);
+}
+
+// ---------- Victoire et progression ----------
+function starsFor(g){
+  const letters=Object.keys(cells).length-Object.keys(g.given).length+g.hints;
+  const r=g.hints/Math.max(1,letters);
+  return g.reveals===0&&g.hints<=1?3:r<=.25&&g.reveals<=1?2:1;
+}
+function win(){
+  G.done=true;G.bad={};
+  const st=starsFor(G),lv=G.lv;
+  P.total++;P.stars+=st;P.secs+=G.secs;
+  P.hist=(P.hist||[]).concat([{d:new Date().toLocaleDateString('fr-FR'),lv,st,s:G.secs,h:G.hints}]).slice(-50);
+  let up=false;
+  if(lv===P.level){
+    if(st>=2)P.ok++;
+    if(P.ok>=GOAL&&P.level<LEVELS.length){P.level++;P.unlocked=Math.max(P.unlocked,P.level);P.ok=0;up=true}
+  }
+  const low=(P.hist.slice(-3).length===3&&P.hist.slice(-3).every(h=>h.st===1&&h.lv===P.level&&h.lv>1));
+  save(KP,P);save(KG,G);render();
+  $('grid').classList.add('done');
+  say('Bravo, grille terminée !',true);
+  const m=Math.floor(G.secs/60),s=G.secs%60;
+  const msg=up?`<p><b>Tu passes au niveau ${P.level} · ${LEVELS[P.level-1].name} !</b> Les mots seront un peu plus longs.</p>`
+    :P.level===LEVELS.length&&lv===P.level&&P.ok>=GOAL?`<p>Tu es au niveau le plus haut. Chapeau !</p>`
+    :lv===P.level?`<p>${st>=2?'Grille réussie.':'Grille finie avec de l’aide, c’est bien aussi.'} Encore ${GOAL-P.ok} grille${GOAL-P.ok>1?'s':''} à 2 étoiles ou plus pour passer au niveau suivant.</p><div class="meter"><div style="width:${P.ok/GOAL*100}%"></div></div>`
+    :`<p>Grille du niveau ${lv} terminée.</p>`;
+  setTimeout(()=>openCard(`<h3>Bravo !</h3><div class="stars">${'★'.repeat(st)}<span class="off">${'★'.repeat(3-st)}</span></div>
+    <p>Temps : ${m} min ${String(s).padStart(2,'0')} s · Aides : ${G.hints}</p>${msg}
+    ${low?`<p>Si c’est un peu dur en ce moment, tu peux refaire quelques grilles du niveau ${P.level-1} : touche « Ma progression ».</p>`:''}
+    <div class="row"><button class="btn" data-a="close">Revoir la grille</button><button class="btn pri" data-a="new">Grille suivante</button></div>`),900);
+}
+function progress(){
+  const m=Math.round(P.secs/60);
+  openCard(`<h3>Ma progression</h3>
+    <p>Niveau ${P.level} · ${LEVELS[P.level-1].name}</p>
+    <div class="meter"><div style="width:${P.level===LEVELS.length&&P.ok>=GOAL?100:P.ok/GOAL*100}%"></div></div>
+    <p style="color:var(--mut);font-size:15px">${P.level<LEVELS.length?`${P.ok} sur ${GOAL} grilles réussies pour passer au niveau ${P.level+1}`:'Dernier niveau atteint'}</p>
+    <div class="stat"><div><b>${P.total}</b>grilles</div><div><b>${P.stars}</b>étoiles</div><div><b>${m}</b>min de jeu</div></div>
+    <p>Choisir un niveau :</p>
+    <div class="lv">${LEVELS.map((l,i)=>`<button data-lv="${i+1}" class="${i+1===P.level?'cur':''}" ${i+1>P.unlocked?'disabled':''} aria-label="Niveau ${i+1} ${l.name}">${i+1}</button>`).join('')}</div>
+    <p style="color:var(--mut);font-size:15px">Les niveaux s’ouvrent au fur et à mesure. Tu peux toujours redescendre.</p>
+    ${(P.hist||[]).length?`<p>Dernières grilles :</p><ul class="list" style="background:var(--bg)">${P.hist.slice(-5).reverse().map(h=>`<li><b>N${h.lv}</b>${h.d} · ${'★'.repeat(h.st)} · ${Math.floor(h.s/60)} min</li>`).join('')}</ul>`:''}
+    <div class="row"><button class="btn pri" data-a="close">Fermer</button></div>`);
+}
+function openCard(h){$('card').innerHTML=h;$('veil').classList.add('on')}
+$('veil').addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a,lv=e.target.closest('[data-lv]')?.dataset.lv;
+  if(e.target.id==='veil'||a==='close')$('veil').classList.remove('on');
+  if(a==='new'){$('veil').classList.remove('on');newGame()}
+  if(lv){const n=+lv;if(n!==P.level){P.level=n;P.ok=0;save(KP,P);$('veil').classList.remove('on');newGame()}else $('veil').classList.remove('on')}
+});
+
+// ---------- Affichage ----------
+function render(){
+  const g=$('grid'),w=g.parentElement.clientWidth-20;
+  const cs=Math.min(48,Math.floor(w/G.W));
+  g.style.gridTemplateColumns=`repeat(${G.W},${cs}px)`;g.style.setProperty('--cs',cs+'px');
+  g.classList.toggle('done',false);
+  const act=new Set(G.words[wIdx]?wordCells(G.words[wIdx]):[]);
+  const nums={};G.words.forEach(p=>nums[p.r+','+p.col]=p.num);
+  let h='',d=0;
+  for(let r=0;r<G.H;r++)for(let c=0;c<G.W;c++){
+    const k=r+','+c,e=cells[k];
+    if(!e){h+='<div class="c x"></div>';continue}
+    const cl=['c'];if(act.has(k))cl.push('w');if(k===cur&&!G.done)cl.push('s');if(G.given[k])cl.push('g');if(G.bad?.[k])cl.push('bad');if(G.done)cl.push('good');
+    h+=`<div class="${cl.join(' ')}" data-k="${k}" style="--d:${d++}">${nums[k]?`<i>${nums[k]}</i>`:''}<b>${G.fill[k]||''}</b></div>`;
+  }
+  g.innerHTML=h;
+  const p=G.words[wIdx];
+  $('clue').innerHTML=G.done?'Grille terminée. Touche « Nouvelle grille ».':`${p.num}${p.d?'↓':'→'} ${esc(p.c)}<span>(${p.w.length} lettres)</span>`;
+  const li=d=>G.words.map((q,i)=>q.d!==d?'':`<li data-w="${i}" class="${i===wIdx&&!G.done?'on':''} ${wordCells(q).every(k=>G.fill[k]===cells[k].ch)?'fin':''}"><b>${q.num}</b><span>${esc(q.c)} (${q.w.length})</span></li>`).join('');
+  $('lH').innerHTML=li(0);$('lV').innerHTML=li(1);
+  $('sub').textContent=`Niveau ${G.lv} · ${LEVELS[G.lv-1].name}`;
+  $('chipTxt').textContent=P.stars;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('grid').addEventListener('click',e=>{const c=e.target.closest('[data-k]');if(c){tapCell(c.dataset.k);say('')}});
+const pickList=e=>{const li=e.target.closest('[data-w]');if(!li||G.done)return;select(G.words[+li.dataset.w],true);render();window.scrollTo({top:0,behavior:'smooth'})};
+$('lH').addEventListener('click',pickList);$('lV').addEventListener('click',pickList);
+$('bPrev').onclick=()=>{if(G.done)return;select(nextWord(-1,false),true);render()};
+$('bNext').onclick=()=>{if(G.done)return;select(nextWord(1,false),true);render()};
+$('bHint').onclick=hint;$('bWord').onclick=reveal;$('bCheck').onclick=check;
+$('bProg').onclick=progress;$('bProg2').onclick=progress;
+$('bNew').onclick=()=>{
+  if(G.done||!Object.keys(G.fill).some(k=>!G.given[k]))return newGame();
+  openCard(`<h3>Nouvelle grille ?</h3><p>La grille en cours sera abandonnée (sans effet sur ta progression).</p><div class="row"><button class="btn" data-a="close">Continuer celle-ci</button><button class="btn pri" data-a="new">Nouvelle grille</button></div>`);
+};
+// clavier AZERTY
+const rows=['AZERTYUIOP','QSDFGHJKLM','WXCVBN'];
+$('kb').innerHTML=rows.map((r,i)=>`<div class="kr">${[...r].map(l=>`<button class="k" data-l="${l}">${l}</button>`).join('')}${i===2?'<button class="k wide" data-l="DEL" aria-label="Effacer">⌫</button>':''}</div>`).join('');
+$('kb').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;b.dataset.l==='DEL'?erase():type(b.dataset.l)});
+document.addEventListener('keydown',e=>{
+  if($('veil').classList.contains('on'))return;
+  const ch=e.key.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+  if(/^[A-Z]$/.test(ch)){type(ch);e.preventDefault()}
+  else if(e.key==='Backspace'){erase();e.preventDefault()}
+  else if(e.key==='Tab'||e.key==='Enter'){select(nextWord(e.shiftKey?-1:1,false),true);render();e.preventDefault()}
+  else if(e.key.startsWith('Arrow')&&cur){const[r,c]=cur.split(',').map(Number),m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    for(let i=1;i<12;i++){const k=(r+m[0]*i)+','+(c+m[1]*i);if(cells[k]){dir=m[0]?1:0;cur=null;tapCell(k);break}}e.preventDefault()}
+});
+// chrono (seulement quand l'appli est visible)
+setInterval(()=>{if(G&&!G.done&&!document.hidden){G.secs++;if(G.secs%10===0)save(KG,G)}},1000);
+const dockH=()=>document.documentElement.style.setProperty('--dock',$('dock').offsetHeight+'px');
+const ro=new ResizeObserver(()=>{dockH();if(G)render()});ro.observe(document.body);ro.observe($('dock'));
+
+// ---------- Démarrage ----------
+if(!G||!G.words||!G.words.length){newGame();
+  if(P.total===0)openCard(`<h3>Bienvenue !</h3><p>Touche une case, puis écris avec le clavier en bas.</p><p>Touche deux fois la même case pour passer d’horizontal à vertical.</p><p>Au niveau 1, la première lettre de chaque mot est déjà donnée. Tu peux demander « Une lettre » à tout moment.</p><p>Réussis ${GOAL} grilles avec 2 étoiles ou plus pour monter d’un niveau.</p><div class="row"><button class="btn pri" data-a="close">C’est parti</button></div>`);
+}else{index();select(G.words[0],true);render();if(G.done)say('Grille terminée. Touche « Nouvelle grille ».',true)}
+dockH();
+}
+</script>
+</body>
+</html>

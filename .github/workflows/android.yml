@@ -1,4 +1,4 @@
-name: Applis Android (Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU)
+name: Applis Android (Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU, Mots croisés)
 
 on:
   workflow_dispatch:
@@ -9,6 +9,7 @@ on:
       - 'courses/**'
       - 'fusion2248/**'
       - 'paris/**'
+      - 'motscroises/**'
       - 'index.html'
       - 'pdfjs/**'
       - 'fonts/**'
@@ -111,7 +112,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APKs
-        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assemblePluDebug
+        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assembleMotsDebug assemblePluDebug
 
       - name: Publier seulement les APK dont le contenu a changé
         working-directory: .
@@ -153,6 +154,7 @@ jobs:
           courses|Caddie|courses
           fusion|Fusion|fusion2248
           paris|Paris|paris
+          mots|MotsCroises|motscroises
           plu|PLU|plu-src
           LISTE
           if [ -n "$a_envoyer" ]; then

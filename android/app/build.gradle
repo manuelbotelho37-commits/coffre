@@ -102,6 +102,14 @@ android {
             buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/dossiers-plu/"'
             buildConfigField "boolean", "BUNDLED", 'true'
         }
+        mots {
+            dimension "appli"
+            buildConfigField "String", "APK_NAME", '"MotsCroises"'
+            applicationId "fr.manu.motscroises"
+            resValue "string", "app_name", "Mots croisés"
+            buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/motscroises/"'
+            buildConfigField "boolean", "BUNDLED", 'true'
+        }
         paris {
             dimension "appli"
             buildConfigField "String", "APK_NAME", '"Paris"'
@@ -117,6 +125,7 @@ android {
         courses { assets.srcDirs = ["$buildDir/www-courses"] }
         fusion { assets.srcDirs = ["$buildDir/www-fusion"] }
         paris { assets.srcDirs = ["$buildDir/www-paris"] }
+        mots { assets.srcDirs = ["$buildDir/www-mots"] }
         vente { assets.srcDirs = ["$buildDir/www-vente"] }
         coffre { assets.srcDirs = ["$buildDir/www-coffre"] }
         depenses { assets.srcDirs = ["$buildDir/www-depenses"] }
@@ -169,6 +178,11 @@ tasks.register('copyWwwParis', Copy) {
     from(rootProject.file('../paris')) { exclude 'sw.js' }
     into "$buildDir/www-paris/www"
 }
+// Copie le jeu Mots croisés (dossier motscroises/ du dépôt) dans l'appli, sous assets/www/.
+tasks.register('copyWwwMots', Copy) {
+    from(rootProject.file('../motscroises')) { exclude 'sw.js' }
+    into "$buildDir/www-mots/www"
+}
 // Bibliothèques venant d'internet (cdnjs), téléchargées par android.yml dans ../cdn-libs.
 def cdnLibs = rootProject.file('../cdn-libs')
 
@@ -207,4 +221,4 @@ tasks.register('copyWwwPlu', Copy) {
     from(rootProject.file('../plu-src')) { exclude 'sw.js', '.git', '.git/**', '.github/**', 'README.md', '.nojekyll' }
     into "$buildDir/www-plu/www"
 }
-preBuild.dependsOn 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'
+preBuild.dependsOn 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwMots', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'
