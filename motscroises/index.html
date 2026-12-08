@@ -39,7 +39,7 @@ main{max-width:560px;margin:0 auto;padding:14px 12px calc(var(--dock,260px) + 20
 .done .c:not(.x){animation:pop .5s ease both;animation-delay:calc(var(--d) * 25ms)}
 .c.err{animation:err .9s ease}
 @keyframes err{0%,100%{transform:none}15%,45%,75%{transform:translateX(-4px);background:#7a2620}30%,60%,90%{transform:translateX(4px);background:#7a2620}}
-.c.okw{animation:okw .8s ease}@keyframes okw{40%{background:#3d5a37}}
+.c.okc{background:#2f6b3f;color:#f3ead6}.c.okc i{color:#cfe8d3}.c.okc.s{background:#4c9a5f;color:#fff}.c.okw{animation:okw .8s ease}@keyframes okw{40%{background:#3d5a37}}
 .warn{max-width:560px;margin:0 auto 8px;border-radius:12px;padding:10px 12px;font-weight:700;font-size:18px;display:none;line-height:1.3}
 .warn.on{display:block}.warn.bad{background:#c4635a;color:#fff}.warn.good{background:#5f9e79;color:#fff}
 @keyframes pop{50%{background:var(--gold);color:#17140c}}
@@ -503,10 +503,10 @@ function tapCell(k){
 }
 function step(back){
   const cs=wordCells(G.words[wIdx]);let i=cs.indexOf(cur);
-  if(!back){for(let j=i+1;j<cs.length;j++)if(!G.given[cs[j]]){cur=cs[j];return}
+  if(!back){for(let j=i+1;j<cs.length;j++)if(!lock(cs[j])){cur=cs[j];return}
     // mot rempli : passer au mot suivant non terminé
     if(cs.every(k=>G.fill[k])){const nx=nextWord(1,true);if(nx){select(nx,true)}}}
-  else{for(let j=i-1;j>=0;j--)if(!G.given[cs[j]]){cur=cs[j];return}}
+  else{for(let j=i-1;j>=0;j--)if(!lock(cs[j])){cur=cs[j];return}}
 }
 function nextWord(s,onlyOpen){
   const n=G.words.length;
@@ -517,8 +517,9 @@ let flash=new Set(),okFlash=new Set(),wt=null;
 function warn(t,good){const w=$('warn');w.textContent=t;w.className='warn on '+(good?'good':'bad');clearTimeout(wt);wt=setTimeout(()=>{w.className='warn';dockH()},good?1600:3500);dockH()}
 function type(ch){
   if(G.done||!cur)return;
+  if(lock(cur)){const was=cur;step(false);if(cur===was||lock(cur))return render()}
   const k=cur;
-  if(!G.given[k]){G.fill[k]=ch;delete G.bad?.[k]}
+  if(!lock(k)){G.fill[k]=ch;delete G.bad?.[k]}
   // Mot entièrement rempli : on dit tout de suite s'il est juste ou faux.
   let wrongW=null,okW=null;
   for(const wi of cells[k].ws){
@@ -543,12 +544,14 @@ function type(ch){
 }
 function erase(){
   if(G.done||!cur)return;
-  if(G.fill[cur]&&!G.given[cur]){delete G.fill[cur]}
-  else{step(true);if(!G.given[cur])delete G.fill[cur]}
+  if(G.fill[cur]&&!lock(cur)){delete G.fill[cur]}
+  else{step(true);if(!lock(cur))delete G.fill[cur]}
   if(G.bad)delete G.bad[cur];
   after();
 }
-function after(){save(KG,G);render();checkFull()}
+const lock=k=>G.given[k]||(G.okc&&G.okc[k]);
+function markOk(){G.okc={};G.words.forEach(p=>{const cs=wordCells(p);if(cs.every(c=>G.fill[c]===cells[c].ch))cs.forEach(c=>G.okc[c]=1)})}
+function after(){markOk();save(KG,G);render();checkFull()}
 function checkFull(){
   const ks=Object.keys(cells);
   if(!ks.every(k=>G.fill[k]))return;
@@ -647,7 +650,7 @@ function render(){
   for(let r=0;r<G.H;r++)for(let c=0;c<G.W;c++){
     const k=r+','+c,e=cells[k];
     if(!e){h+='<div class="c x"></div>';continue}
-    const cl=['c'];if(act.has(k))cl.push('w');if(k===cur&&!G.done)cl.push('s');if(G.given[k])cl.push('g');if(G.bad?.[k])cl.push('bad');if(flash.has(k))cl.push('err');if(okFlash.has(k))cl.push('okw');if(G.done)cl.push('good');
+    const cl=['c'];if(act.has(k))cl.push('w');if(k===cur&&!G.done)cl.push('s');if(G.given[k])cl.push('g');if(G.bad?.[k])cl.push('bad');if(flash.has(k))cl.push('err');if(okFlash.has(k))cl.push('okw');if(G.okc?.[k]&&!G.done)cl.push('okc');if(G.done)cl.push('good');
     h+=`<div class="${cl.join(' ')}" data-k="${k}" style="--d:${d++}">${nums[k]?`<i>${nums[k]}</i>`:''}<b>${G.fill[k]||''}</b></div>`;
   }
   g.innerHTML=h;
@@ -691,7 +694,7 @@ const ro=new ResizeObserver(()=>{dockH();if(G)render()});ro.observe(document.bod
 // ---------- Démarrage ----------
 if(!G||!G.words||!G.words.length){newGame();
   if(P.total===0)openCard(`<h3>Bienvenue !</h3><p>Touche une case, puis écris avec le clavier en bas.</p><p>Touche deux fois la même case pour passer d’horizontal à vertical.</p><p>Au niveau 1, la première lettre de chaque mot est déjà donnée. Tu peux demander « Une lettre » à tout moment.</p><p>Réussis ${GOAL} grilles avec 2 étoiles ou plus pour monter d’un niveau.</p><div class="row"><button class="btn pri" data-a="close">C’est parti</button></div>`);
-}else{index();select(G.words[0],true);render();if(G.done)say('Grille terminée. Touche « Nouvelle grille ».',true)}
+}else{index();markOk();select(G.words[0],true);render();if(G.done)say('Grille terminée. Touche « Nouvelle grille ».',true)}
 dockH();
 }
 </script>
