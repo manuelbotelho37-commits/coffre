@@ -216,7 +216,7 @@ body{background:radial-gradient(130% 75% at 50% -12%,#2a2416 0%,#141210 45%,#0c0
     <li>Chaque nouveau plus gros bloc te fait monter d'un niveau.</li>
     <li>Atteins l'objectif pour passer au niveau suivant et gagner des diamants. Le petit bloc à gauche de la barre disparaîtra alors du plateau.</li>
     <li>Tes diamants servent aux outils : annuler, échanger, marteau, mélanger.</li>
-    <li>Relie 10 blocs ou plus d'un coup : BOUM ! Tout le plateau explose, les points de tous les blocs s'ajoutent à ton score, et un tout nouveau plateau tombe pour continuer. Ton niveau, ton score et tes diamants sont gardés.</li>
+    <li>Relie 10 blocs ou plus d'un coup : BOUM ! Tout le plateau explose, les points de tous les blocs s'ajoutent à ton score, et tu montes d'un niveau : ton plus gros bloc double et revient dans le tout nouveau plateau (+25 diamants).</li>
   </ul>
   <button class="btn pri" data-a="close">Compris</button>
 </div></div>
@@ -440,12 +440,14 @@ async function explodeAll(cr,cc){
   hud();
   await wait(RM?150:900);
   /* un tout nouveau plateau tombe d'en haut */
+  /* l'explosion fait monter d'un niveau : le plus gros bloc double */
+  S.mx++;S.bestE=Math.max(S.bestE||0,S.mx);S.base=Math.max(S.base,S.mx-10);addGems(25);
   const KR=R-1,KC=Math.floor(C/2);
   let n=0;do{for(let r=0;r<R;r++)for(let c=0;c<C;c++)G[r][c]={id:nid++,e:spawnE()};G[KR][KC]={id:nid++,e:S.mx}}while(!hasMove()&&++n<50);
   for(let c=0;c<C;c++)for(let r=0;r<R;r++)mkTile(G[r][c],r,c,r-R-1-c);
   [523,659,784,1047,1319].forEach((f,i)=>tone(f,.2,.08,'triangle',.15+i*.07));
   await wait(450);kings();
-  const kel=tiles.get(G[KR][KC].id);if(kel){kel.classList.remove('pop');kel.offsetWidth;kel.classList.add('pop')}toast('Ton '+lab(S.mx)+' est de retour !');
+  const kel=tiles.get(G[KR][KC].id);if(kel){kel.classList.remove('pop');kel.offsetWidth;kel.classList.add('pop')}celebrate(S.mx,'Niveau '+level()+' !',25);hud();
 }
 function shuffle(){
   const all=G.flat().filter(Boolean);let n=0;
@@ -487,6 +489,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 
 load();
 if(!S.kfix1){S.kfix1=1;if(!G.flat().some(t=>t&&t.e===S.mx)){G[R-1][Math.floor(C/2)]={id:nid++,e:S.mx}}}
+/* réparation unique : le niveau oublié lors de l'explosion d'avant */
+if(!S.kfix2){S.kfix2=1;let k=null;for(const r of G)for(const t of r)if(t&&t.e===S.mx&&!k)k=t;if(k){S.mx++;k.e=S.mx;S.bestE=Math.max(S.bestE||0,S.mx);S.base=Math.max(S.base,S.mx-10);for(const r of G)for(const t of r)if(t&&t.e<S.base)t.e=S.base}}
 shown=S.score;hud();layout();renderAll();showChain();fitHud();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitHud);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
