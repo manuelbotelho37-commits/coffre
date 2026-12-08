@@ -122,21 +122,19 @@ body{background:radial-gradient(130% 75% at 50% -12%,#2a3786 0%,#111a4f 42%,#070
 .hrow .mini{width:32px;height:32px;border-radius:8px}
 /* ---- bonus Bombe ---- */
 .play:not(.side) .tools{gap:min(12px,1.6vw)}.play:not(.side) .tb{width:min(62px,14.2vw);height:min(62px,14.2vw)}
-.tb.bomb span{color:#f0d78c;font-size:14px;font-weight:700}
-.tb.bomb.poor{opacity:.45}
-.tb.bomb.ready{border-color:#e2c275;animation:glow 1.2s ease-in-out infinite alternate}
-@keyframes glow{from{box-shadow:0 0 6px #e2c27544}to{box-shadow:0 0 20px #ffb347cc,0 0 0 1px #ffd25e}}
-.tb.bomb.ready>svg{animation:wig 1.2s ease-in-out infinite}
-@keyframes wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
 .prev .pb{display:flex}.prev .pb svg{width:30px;height:30px}
 #rec .bic{width:96px;height:96px;margin:16px auto 10px}#rec .bic svg{width:100%;height:100%}
 .blast .f{animation:blast .5s cubic-bezier(.2,.8,.3,1) forwards}
 @keyframes blast{30%{transform:scale(1.25);filter:brightness(2.2)}100%{transform:scale(1.9) rotate(var(--rot,20deg));opacity:0;filter:brightness(3)}}
-.board.quake{animation:quake .5s}
-@keyframes quake{15%{transform:translate(-8px,4px)}30%{transform:translate(7px,-5px)}45%{transform:translate(-6px,-3px)}60%{transform:translate(5px,4px)}80%{transform:translate(-2px,1px)}}
-#flash{position:fixed;inset:0;pointer-events:none;z-index:39;opacity:0;background:radial-gradient(circle at 50% 50%,#fff8e0 0%,#ffcf6b99 35%,#ff7a2a00 75%)}
-#flash.on{animation:flash .6s ease-out}
-@keyframes flash{10%{opacity:1}100%{opacity:0}}
+.board.quake{animation:quake .8s}
+@keyframes quake{8%{transform:translate(-14px,8px) rotate(-1.5deg)}18%{transform:translate(13px,-10px) rotate(1.5deg)}30%{transform:translate(-11px,-6px) rotate(-1deg)}42%{transform:translate(9px,8px) rotate(1deg)}56%{transform:translate(-6px,3px)}70%{transform:translate(4px,-3px)}85%{transform:translate(-2px,1px)}}
+#bx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:43}
+#rec h3.boum{font-size:72px;letter-spacing:2px;color:#ffe08a;text-shadow:0 0 24px #ff7a2a,0 0 50px #ff4d1a,0 5px 0 #8a3a00}
+#rec.boumon{animation:boumpop .5s cubic-bezier(.34,1.8,.64,1)}
+@keyframes boumpop{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:39;opacity:0;background:radial-gradient(circle at 50% 50%,#ffffff 0%,#fff1b8 25%,#ffae42cc 50%,#ff5a1a55 80%)}
+#flash.on{animation:flash .9s ease-out}
+@keyframes flash{6%{opacity:1}25%{opacity:.85}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sky{animation:none}.t{transition-duration:.01s}}
 
 /* ============ THÈME OR (couleurs Maison : or sur fond sombre) ============ */
@@ -186,7 +184,6 @@ body{background:radial-gradient(130% 75% at 50% -12%,#2a2416 0%,#141210 45%,#0c0
     <button class="tb" data-k="ham" aria-label="Marteau"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="10.6" y="9" width="2.8" height="13" rx="1.4" fill="#f5b15c"/><rect x="5" y="3" width="14" height="7.5" rx="2" fill="#ff5f57"/><rect x="5" y="3" width="14" height="2.6" rx="1.3" fill="#ff8f86"/></g></svg><span></span></button>
     <button class="tb" data-k="mix" aria-label="Mélanger"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg><span></span></button>
     <button class="tb" data-k="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
-    <button class="tb bomb" data-k="bomb" aria-label="Bombe : tout faire exploser"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="14" r="7.5" fill="#2a2620" stroke="#e2c275" stroke-width="1.4"/><circle cx="8" cy="11.5" r="2" fill="#ffffff30"/><path d="M15.5 8.5l2-2" stroke="#e2c275" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 6.5q1.5-2.5 3-1.5" fill="none" stroke="#c9a35a" stroke-width="1.4" stroke-linecap="round"/><circle cx="20.5" cy="4.5" r="1.8" fill="#ff9f43"/><circle cx="20.5" cy="4.5" r=".8" fill="#fff3c4"/></svg><span></span></button>
   </div>
   </div>
 </div>
@@ -194,6 +191,7 @@ body{background:radial-gradient(130% 75% at 50% -12%,#2a2416 0%,#141210 45%,#0c0
 <div id="flash"></div>
 <div id="rec"></div>
 <canvas id="cf"></canvas>
+<canvas id="bx"></canvas>
 
 <div class="ov" id="menu"><div class="card">
   <h2>Pause</h2><p id="mbest"></p>
@@ -218,7 +216,7 @@ body{background:radial-gradient(130% 75% at 50% -12%,#2a2416 0%,#141210 45%,#0c0
     <li>Chaque nouveau plus gros bloc te fait monter d'un niveau.</li>
     <li>Atteins l'objectif pour passer au niveau suivant et gagner des diamants. Le petit bloc à gauche de la barre disparaîtra alors du plateau.</li>
     <li>Tes diamants servent aux outils : annuler, échanger, marteau, mélanger.</li>
-    <li>Relie plus de 10 blocs d'un coup (11 ou plus) pour gagner une bombe. Touche la bombe : tous les blocs explosent, sauf ton bloc couronné, et leurs points s'ajoutent à ton score.</li>
+    <li>Relie 10 blocs ou plus d'un coup : BOUM ! Tout le plateau explose, les points de tous les blocs s'ajoutent à ton score, et un tout nouveau plateau tombe pour continuer. Ton niveau, ton score et tes diamants sont gardés.</li>
   </ul>
   <button class="btn pri" data-a="close">Compris</button>
 </div></div>
@@ -250,7 +248,7 @@ const FS=[0,.5,.44,.36,.29,.24];
 const COST={undo:50,swap:100,ham:100,mix:150};
 const CROWN='<svg viewBox="0 0 24 18"><path d="M2 5l5 5 5-8 5 8 5-5-2 12H4z" fill="#ffd25e" stroke="#b87a00" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="#a63de8"/></svg>';
 const BOMB='<svg viewBox="0 0 24 24"><circle cx="10.5" cy="14" r="7.5" fill="#2a2620" stroke="#e2c275" stroke-width="1.4"/><circle cx="8" cy="11.5" r="2" fill="#ffffff30"/><path d="M15.5 8.5l2-2" stroke="#e2c275" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 6.5q1.5-2.5 3-1.5" fill="none" stroke="#c9a35a" stroke-width="1.4" stroke-linecap="round"/><circle cx="20.5" cy="4.5" r="1.8" fill="#ff9f43"/><circle cx="20.5" cy="4.5" r=".8" fill="#fff3c4"/></svg>';
-const BOMB_MIN=11;
+const BOMB_MIN=10;
 const GEM='<svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#c26bff"/><path d="M2 9h20L12 21z" fill="#8f35e0"/></svg>';
 document.documentElement.style.setProperty('--crown','url("data:image/svg+xml,'+encodeURIComponent(CROWN.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 const $=s=>document.querySelector(s);
@@ -276,10 +274,10 @@ function fromExps(g){return g.map(r=>r.map(e=>e?{id:nid++,e}:null))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,g:exps()}))}catch(e){}}
 function load(){
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  S={score:0,best:0,gems:300,mx:6,base:1,snd:true,vib:true,und:null,bestE:6,games:0,hist:[],bomb:0};
+  S={score:0,best:0,gems:300,mx:6,base:1,snd:true,vib:true,und:null,bestE:6,games:0,hist:[]};
   if(d&&Array.isArray(d.g)&&d.g.length===R&&d.g.every(r=>r.length===C)){Object.assign(S,d);delete S.g;G=fromExps(d.g)}
-  else{if(d){for(const k of['best','gems','bestE','games','hist','snd','vib','bomb'])if(d[k]!=null)S[k]=d[k]}fresh()}
-  if(!Array.isArray(S.hist))S.hist=[];S.bomb=Math.max(0,S.bomb|0);S.bestE=Math.max(S.bestE||0,S.mx);
+  else{if(d){for(const k of['best','gems','bestE','games','hist','snd','vib'])if(d[k]!=null)S[k]=d[k]}fresh()}
+  if(!Array.isArray(S.hist))S.hist=[];S.bestE=Math.max(S.bestE||0,S.mx);
 }
 function archive(){if(S.score>0){S.hist.unshift({s:S.score,m:S.mx,d:Date.now()});S.hist=S.hist.slice(0,20);S.games=(S.games||0)+1}}
 function fresh(){
@@ -319,7 +317,6 @@ function hud(){
   const g=S.mx+1,p=S.base,pct=.5;
   $('#goal').innerHTML=`${mini(Math.max(1,p))}<div class="track" style="--p:${pct*100}%;--f:${pct}"><i style="width:${pct*100}%"></i><div class="mk" style="left:calc(22px + (100% - 44px) * ${pct})">${mini(S.mx,1)}</div></div>${mini(g)}<div class="lbl">Objectif</div>`;
   document.querySelectorAll('.tb[data-k]').forEach(b=>{const k=b.dataset.k;if(!COST[k])return;b.classList.toggle('poor',S.gems<COST[k]);b.classList.toggle('on',mode===k);b.querySelector('span').innerHTML=GEM+COST[k]});
-  {const b=document.querySelector('.tb.bomb');if(b){const n=S.bomb||0;b.classList.toggle('poor',!n);b.classList.toggle('ready',n>0);b.querySelector('span').textContent=n?'×'+n:''}}
   countUp();
 }
 function fit(el){if(!el)return;el.style.fontSize='';const w=el.parentElement.clientWidth;if(w&&el.scrollWidth>w){const f=parseFloat(getComputedStyle(el).fontSize);el.style.fontSize=Math.max(10,Math.floor(f*w/el.scrollWidth*.96))+'px'}}
@@ -368,7 +365,7 @@ const end=()=>{if(!drag)return;drag=false;const ch=chain;chain=[];if(ch.length>=
 grid.addEventListener('pointerup',end);grid.addEventListener('pointercancel',end);
 
 async function merge(ch){
-  busy=true;S.und={g:exps(),score:S.score,mx:S.mx,base:S.base,bomb:S.bomb||0};
+  busy=true;S.und={g:exps(),score:S.score,mx:S.mx,base:S.base};
   const ex=ch.map(([r,c])=>G[r][c].e),ne=resExp(ex),[lr,lc]=ch[ch.length-1],lt=G[lr][lc],oldLv=level();
   for(let i=0;i<ch.length-1;i++){const[r,c]=ch[i],t=G[r][c],el=tiles.get(t.id);el.classList.remove('sel');el.classList.add('suck');setPos(el,lr,lc);G[r][c]=null;tiles.delete(t.id);setTimeout(()=>el.remove(),240)}
   tone(523,.18,.12,'sine');tone(784,.22,.08,'sine',.05);buzz(15);
@@ -377,8 +374,8 @@ async function merge(ch){
   let bonus=ch.length>=5?ch.length-4:0;
   if(ne>S.mx){S.mx=ne;S.bestE=Math.max(S.bestE||0,ne);kings();
     if(level()>oldLv){bonus+=25;celebrate(ne,'Niveau '+level()+' !',25+(ch.length>=5?ch.length-4:0))}}
-  if(ch.length>=BOMB_MIN){S.bomb=(S.bomb||0)+1;setTimeout(bombWon,level()>oldLv?1800:150)}
   addGems(bonus);paint(el,ne);el.classList.remove('sel','pop');el.offsetWidth;el.classList.add('pop');
+  if(ch.length>=BOMB_MIN){hud();await wait(420);await explodeAll(lr,lc);hud();save();busy=false;if(!hasMove())gameOver();return}
   hud();await wait(110);await gravity();await raiseBase();
   hud();save();busy=false;if(!hasMove())gameOver();
 }
@@ -399,10 +396,9 @@ function setMode(m){mode=m;if(swapA){const t=G[swapA[0]][swapA[1]];if(t)tiles.ge
 function useTool(k){
   if(k==='menu'){openMenu();return}
   if(busy||drag)return;audio();
-  if(k==='bomb'){setMode(null);if(!S.bomb){toast('Relie 11 blocs pour gagner une bombe');buzz(30);return}bombAll();return}
   if(mode===k){setMode(null);return}
   if(S.gems<COST[k]){noGems();return}
-  if(k==='undo'){if(!S.und){toast('Rien à annuler');return}S.gems-=COST.undo;const u=S.und;G=fromExps(u.g);S.score=u.score;S.mx=u.mx;S.base=u.base;if(u.bomb!=null)S.bomb=u.bomb;S.und=null;setMode(null);renderAll();hud();save();tone(440,.15,.1);toast('Coup annulé');return}
+  if(k==='undo'){if(!S.und){toast('Rien à annuler');return}S.gems-=COST.undo;const u=S.und;G=fromExps(u.g);S.score=u.score;S.mx=u.mx;S.base=u.base;S.und=null;setMode(null);renderAll();hud();save();tone(440,.15,.1);toast('Coup annulé');return}
   if(k==='mix'){S.gems-=COST.mix;setMode(null);shuffle();return}
   setMode(k);
 }
@@ -419,28 +415,36 @@ async function toolTap(p){
     swapA=null;setMode(null);tone(660,.15,.1);buzz(15);save();if(!hasMove())setTimeout(gameOver,300)}
 }
 /* ---------- bonus Bombe ---------- */
-function bombWon(){const r=$('#rec');r.innerHTML=`<div class="bic">${BOMB}</div><h3>Bombe gagnée !</h3><p>Touche-la pour tout exploser</p>`;r.classList.add('on');clearTimeout(rt);rt=setTimeout(()=>r.classList.remove('on'),1900);confetti();[330,440,554,659,880].forEach((f,i)=>tone(f,.22,.1,'triangle',i*.07));buzz([20,40,20]);hud()}
 function boomSound(){if(!ac||!S.snd)return;try{const t=ac.currentTime,len=Math.floor(ac.sampleRate*.9),buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
   const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=buf;lp.type='lowpass';lp.frequency.setValueAtTime(1800,t);lp.frequency.exponentialRampToValueAtTime(120,t+.8);g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);src.connect(lp).connect(g).connect(ac.destination);src.start(t)}catch(e){}
   tone(90,.6,.25,'sine');tone(55,.8,.2,'sine',.05)}
-async function bombAll(){
-  busy=true;S.und={g:exps(),score:S.score,mx:S.mx,base:S.base,bomb:S.bomb};S.bomb--;
-  let keep=null;for(let r=0;r<R&&!keep;r++)for(let c=0;c<C;c++){const t=G[r][c];if(t&&t.e===S.mx){keep=[r,c];break}}
-  const kr=keep?keep[0]:(R-1)/2,kc=keep?keep[1]:(C-1)/2;let pts=0;
-  audio();boomSound();buzz([60,40,120]);
+function burst(parts){if(RM)return;const cv=$('#bx'),x=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;const P=[],fire=['#fff3c4','#ffd25e','#ff9f43','#ff5a1a','#e2c275'];
+  for(const q of parts)for(let i=0;i<14;i++){const a=Math.random()*Math.PI*2,v=4+Math.random()*13;P.push({x:q.x,y:q.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-3,s:4+Math.random()*9,c:i%3?q.c:fire[i%fire.length],a:Math.random()*6,va:(Math.random()-.5)*.5,sq:i%2})}
+  const W=innerWidth/2,H=innerHeight/2,t0=performance.now();
+  const f=t=>{x.clearRect(0,0,cv.width,cv.height);const k=(t-t0)/1500;
+    if(k<.35){const rr=Math.max(cv.width,cv.height)*k*1.8+1;const gr=x.createRadialGradient(W,H,rr*.55,W,H,rr);gr.addColorStop(0,'rgba(255,210,94,0)');gr.addColorStop(.7,`rgba(255,190,90,${.55*(1-k/.35)})`);gr.addColorStop(1,'rgba(255,90,26,0)');x.fillStyle=gr;x.fillRect(0,0,cv.width,cv.height)}
+    P.forEach(p=>{p.vy+=.32;p.x+=p.vx;p.y+=p.vy;p.vx*=.985;p.a+=p.va;x.save();x.globalAlpha=Math.max(0,1-k);x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;if(p.sq)x.fillRect(-p.s/2,-p.s/2,p.s,p.s);else{x.beginPath();x.arc(0,0,p.s/2,0,7);x.fill()}x.restore()});
+    if(k<1)requestAnimationFrame(f);else x.clearRect(0,0,cv.width,cv.height)};requestAnimationFrame(f)}
+async function explodeAll(cr,cc){
+  let pts=0;const parts=[],b=grid.getBoundingClientRect();
+  audio();boomSound();buzz([80,40,200]);
   const fl=$('#flash');fl.classList.remove('on');fl.offsetWidth;fl.classList.add('on');
   const bd=document.querySelector('.board');bd.classList.remove('quake');bd.offsetWidth;bd.classList.add('quake');
-  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const t=G[r][c];if(!t||t.e===S.mx)continue;
-    pts+=2**t.e;const el=tiles.get(t.id),dl=RM?0:Math.round(Math.hypot(r-kr,c-kc)*45);
-    el.style.setProperty('--rot',(Math.random()*80-40|0)+'deg');setTimeout(()=>el.classList.add('blast'),dl);setTimeout(()=>el.remove(),dl+520);tiles.delete(t.id);G[r][c]=null}
-  confetti();S.score+=pts;if(S.score>S.best)S.best=S.score;hud();toast('Boum ! +'+fmt(pts));
-  await wait(RM?100:620);await gravity();kings();
-  let n=0;while(!hasMove()&&n++<5)await gravity2();
-  if(!hasMove())shuffle();
-  hud();save();busy=false;
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const t=G[r][c];if(!t)continue;
+    pts+=2**t.e;const el=tiles.get(t.id),dl=RM?0:Math.round(Math.hypot(r-cr,c-cc)*55);
+    parts.push({x:b.left+(c+.5)*cw,y:b.top+(r+.5)*ch,c:col(t.e)[0]});
+    el.style.setProperty('--rot',(Math.random()*90-45|0)+'deg');setTimeout(()=>el.classList.add('blast'),dl);setTimeout(()=>el.remove(),dl+520);tiles.delete(t.id);G[r][c]=null}
+  burst(parts);setTimeout(confetti,250);
+  S.score+=pts;if(S.score>S.best)S.best=S.score;
+  const rc=$('#rec');rc.innerHTML=`<h3 class="boum">BOUM !</h3><p>+${fmt(pts)}</p>`;rc.classList.remove('boumon');rc.offsetWidth;rc.classList.add('on','boumon');clearTimeout(rt);rt=setTimeout(()=>rc.classList.remove('on','boumon'),1800);
+  hud();
+  await wait(RM?150:900);
+  /* un tout nouveau plateau tombe d'en haut */
+  let n=0;do{for(let r=0;r<R;r++)for(let c=0;c<C;c++)G[r][c]={id:nid++,e:spawnE()}}while(!hasMove()&&++n<50);
+  for(let c=0;c<C;c++)for(let r=0;r<R;r++)mkTile(G[r][c],r,c,r-R-1-c);
+  [523,659,784,1047,1319].forEach((f,i)=>tone(f,.2,.08,'triangle',.15+i*.07));
+  await wait(450);kings();
 }
-function gravity2(){/* rare : aucun coup possible après la pluie de blocs -> on refait tomber de nouveaux petits blocs */
-  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const t=G[r][c];if(t&&t.e!==S.mx){const el=tiles.get(t.id);el.remove();tiles.delete(t.id);G[r][c]=null}}return gravity()}
 function shuffle(){
   const all=G.flat().filter(Boolean);let n=0;
   do{for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
