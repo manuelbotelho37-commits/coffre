@@ -27,6 +27,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.CookieManager
 import android.webkit.WebViewClient
 import android.widget.Toast
 import org.json.JSONObject
@@ -90,6 +91,11 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = false
         }
 
+        if (BuildConfig.EMBED_CLAUDE) {
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+            web.settings.javaScriptCanOpenWindowsAutomatically = true
+        }
         web.addJavascriptInterface(Saver(), "AndroidSave")
         // Bouton « Coller » des pages : le presse-papiers du téléphone (texte ou image).
         web.addJavascriptInterface(Clip(), "AndroidClip")
@@ -125,6 +131,12 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val url = req.url
                 if (url.host == Uri.parse(BuildConfig.START_URL).host) return false
+                // Go to Mail : la page de Claude (et sa connexion) reste dans l'appli.
+                if (BuildConfig.EMBED_CLAUDE) {
+                    val h = url.host ?: ""
+                    if (!req.isForMainFrame) return false
+                    if (listOf("claude.ai", "claude.com", "anthropic.com", "claudeusercontent.com").any { h == it || h.endsWith(".$it") }) return false
+                }
                 // Les autres liens (Claude, Google…) s'ouvrent dans le navigateur.
                 try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: Exception) {}
                 return true
@@ -167,9 +179,15 @@ class MainActivity : AppCompatActivity() {
         intent?.let { handleAuth(it); handleShare(it) }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // garde la connexion (Claude…) même si Android ferme l'appli
+        CookieManager.getInstance().flush()
+    }
+
     override fun onResume() {
         super.onResume()
-        if (bundled) checkUpdate()
+        if (bundled || BuildConfig.EMBED_CLAUDE) checkUpdate()
     }
 
     /* ---------- Appli autonome : la page est rangée dans l'appli, plus rien ne vient d'internet ---------- */

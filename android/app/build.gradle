@@ -17,6 +17,8 @@ android {
         buildConfigField "String", "AUTH_SCHEME", '"frmanuapp"'
         // false : la page vient d'internet ; true : la page est rangée dans l'appli (appli autonome)
         buildConfigField "boolean", "BUNDLED", 'false'
+        // true : l'appli ouvre une page de Claude (connexion Claude gardée dans l'appli)
+        buildConfigField "boolean", "EMBED_CLAUDE", 'false'
     }
 
     // Une appli par page : chacune a ses propres données, rangées dans l'appli (pas dans Chrome).
@@ -115,11 +117,9 @@ android {
             buildConfigField "String", "APK_NAME", '"GoToMail"'
             applicationId "fr.manu.gotomail"
             resValue "string", "app_name", "Go to Mail"
-            buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/gotomail/"'
-            buildConfigField "boolean", "BUNDLED", 'true'
-            // connexion Gmail : même page Google que le Classeur, puis retour dans Go to Mail
-            manifestPlaceholders = [authScheme: "frmanugotomail"]
-            buildConfigField "String", "AUTH_SCHEME", '"frmanugotomail"'
+            // Go to Mail de Claude : cherche Gmail ET Outlook pro avec les connecteurs déjà autorisés dans Claude.
+            buildConfigField "String", "START_URL", '"https://claude.ai/artifact/1KCwMLnENGU3n1XogCAjoo"'
+            buildConfigField "boolean", "EMBED_CLAUDE", 'true'
         }
         paris {
             dimension "appli"
