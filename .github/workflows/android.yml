@@ -1,4 +1,4 @@
-name: Applis Android (Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU, Mots croisés)
+name: Applis Android (Go to Mail, Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU, Mots croisés)
 
 on:
   workflow_dispatch:
@@ -10,6 +10,7 @@ on:
       - 'fusion2248/**'
       - 'paris/**'
       - 'motscroises/**'
+      - 'gotomail/**'
       - 'index.html'
       - 'pdfjs/**'
       - 'fonts/**'
@@ -61,7 +62,7 @@ jobs:
       - name: Ranger dans l'appli les bibliothèques venant d'internet
         working-directory: .
         run: |
-          for lib in xlsx/0.18.5/xlsx.full.min.js jszip/3.10.1/jszip.min.js; do
+          for lib in xlsx/0.18.5/xlsx.full.min.js jszip/3.10.1/jszip.min.js pdf.js/3.11.174/pdf.min.js pdf.js/3.11.174/pdf.worker.min.js mammoth/1.6.0/mammoth.browser.min.js; do
             mkdir -p "cdn-libs/ajax/libs/$(dirname $lib)"
             curl -fsSL -o "cdn-libs/ajax/libs/$lib" "https://cdnjs.cloudflare.com/ajax/libs/$lib"
           done
@@ -112,7 +113,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APKs
-        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assembleMotsDebug assemblePluDebug
+        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assembleMotsDebug assemblePluDebug assembleGotomailDebug
 
       - name: Publier seulement les APK dont le contenu a changé
         working-directory: .
@@ -156,6 +157,7 @@ jobs:
           paris|Paris|paris
           mots|MotsCroises|motscroises
           plu|PLU|plu-src
+          gotomail|GoToMail|gotomail
           LISTE
           if [ -n "$a_envoyer" ]; then
             gh release upload applis-android $a_envoyer --clobber

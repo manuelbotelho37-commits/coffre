@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14181d">
+<title>Go to Mail</title>
+<meta name="claude:search" content="Outil de recherche d'e-mails sur mobile : on tape un nom ou un mot-clé et la page cherche en même temps dans Gmail et Outlook. Les résultats s'affichent en liste ; un appui ouvre le mail complet avec ses pièces jointes à voir ou télécharger. Interface sombre anthracite avec accents laiton, en lecture seule.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Palette des applis de Manu (Quotidien, Courses, Dépenses) : anthracite + laiton */
+:root{color-scheme:dark;--bg:#14181d;--card:#1c222a;--card2:#242b34;--line:#323a45;--ink:#e9e7e1;--mute:#8b94a1;--gold:#c89b3c;--gold2:#e2bd6a;--goldbg:#2a2414;--goldline:#4a3f22;--deep:#1a1508;--err:#c4635a;--serif:'Fraunces',Georgia,serif;--sans:'Inter',system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip;min-height:100vh}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding-left:16px;padding-right:16px}
+header{position:sticky;top:0;z-index:3;background:var(--bg);padding:18px 0 12px;border-bottom:1px solid var(--line)}
+h1{font:600 1.8rem/1.1 var(--serif);margin:0 0 14px;letter-spacing:-.01em}
+h1 span{color:var(--gold2)}
+form{position:relative}
+#q{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 56px 0 16px;font-size:17px;background:var(--card2);color:var(--ink)}
+#q::placeholder{color:var(--mute)}
+#q:focus{outline:none;border-color:var(--gold)}
+#q::-webkit-search-cancel-button{display:none}
+.go{position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:9px;background:var(--gold);color:var(--deep);cursor:pointer;display:grid;place-items:center}
+button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:14px;font-weight:500;cursor:pointer}
+select.chip{appearance:none;-webkit-appearance:none;padding-right:14px;max-width:220px}select.chip.on{background:var(--goldbg);color:var(--gold2);border-color:var(--goldline)}
+.tag.cat{background:var(--goldbg);color:var(--gold2)}
+.chip[aria-pressed=true]{background:var(--goldbg);color:var(--gold2);border-color:var(--goldline)}
+main{padding-top:6px;padding-bottom:60px}
+#recent{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+#recent:empty{display:none}
+#recent button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+#status{font-size:14px;color:var(--mute);margin:10px 2px;min-height:21px}
+.err{color:var(--err);font-size:14px;margin:6px 2px}
+.err button{margin-left:6px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+ul:empty{display:none}
+li+li{border-top:1px solid var(--line)}
+.item{display:block;width:100%;text-align:start;border:0;background:none;padding:13px 14px;cursor:pointer}
+.item:active{background:var(--card2)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.sentc{--dir:#7fbf8f}.recvc{--dir:#7fa8de}
+.item{border-left:3px solid var(--dir,transparent)!important}
+.who{color:var(--dir,var(--ink));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.date{font-size:13px;color:var(--mute);flex:none}
+.subj{color:var(--gold2);margin-top:1px;font-weight:500}
+.snip{font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tag{font-size:12px;padding:1px 8px;border-radius:6px;background:var(--card2);color:var(--mute)}
+.empty{padding:28px 0;color:var(--mute);text-align:center}
+#view{position:fixed;inset:0;background:var(--bg);overflow:auto;display:none;z-index:5}
+#view.on{display:block}
+#pdfv{position:fixed;inset:0;background:#0f1317;overflow:auto;display:none;z-index:7}
+#pdfv.on{display:block}
+#pdft{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pages{padding:12px;display:grid;gap:12px;justify-items:center}
+#pages canvas{width:100%;max-width:900px;height:auto;background:#fff;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+#pages .note{color:var(--mute)}
+.docx{background:#fff;color:#1d1d1d;width:100%;max-width:900px;border-radius:6px;padding:28px 26px;box-shadow:0 2px 12px rgba(0,0,0,.5);font:15px/1.55 var(--sans);overflow-wrap:anywhere}
+.docx table{border-collapse:collapse;width:100%;margin:8px 0}.docx td,.docx th{border:1px solid #bbb;padding:4px 6px;vertical-align:top}
+.docx img{max-width:100%;height:auto}.docx h1,.docx h2,.docx h3{font-family:var(--serif);color:#111}
+.paper{white-space:pre-wrap;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:8px;font-size:14px;max-height:60vh;overflow:auto}
+.bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px;z-index:2}
+.back{min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--gold2);cursor:pointer;font-weight:600}
+.openrow{display:flex;gap:8px;flex-wrap:wrap}.openl.alt{background:var(--card);border-color:var(--line)}
+.openl{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--goldline);background:var(--goldbg);color:var(--gold2);font-weight:600;font-size:14px;text-decoration:none;margin:0 0 14px}
+#vbody{padding:16px 16px 60px}
+h2{font:600 1.45rem/1.2 var(--serif);margin:4px 0 6px}
+.msg.sentc,.msg.recvc{border-left:3px solid var(--dir)}
+.msg .dirl{font-size:13px;font-weight:600;color:var(--dir);margin-bottom:6px;letter-spacing:.02em}
+.msg{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--card)}
+.meta{font-size:14px;color:var(--mute);margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.meta b{color:var(--ink);font-weight:600}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.atts{margin-top:12px;display:grid;gap:8px}
+.att{border:1px solid var(--goldline);background:var(--goldbg);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.att .n{font-weight:600;overflow-wrap:anywhere}
+.att .s{font-size:13px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);background:var(--gold);color:var(--deep);font-weight:700;cursor:pointer}
+.btn.dl{display:inline-flex;align-items:center;text-decoration:none}
+.btn.alt{background:transparent;color:var(--gold2);border-color:var(--goldline)}
+.btn:disabled{opacity:.55}
+.prev img{max-width:100%;border-radius:8px;display:block}
+.prev .text{font-size:14px;max-height:60vh;overflow:auto;border-top:1px solid var(--goldline);padding-top:8px}
+.prev .note{margin:4px 0 0}
+.note{font-size:13px;color:var(--mute);margin:0 0 12px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--gold2);border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Go to <span>Mail</span></h1>
+  <form id="f" autocomplete="off">
+    <input id="q" type="search" enterkeyhint="search" placeholder="Nom du client ou mot-clé" aria-label="Recherche">
+    <button class="go" type="submit" aria-label="Chercher"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+  </form>
+  <div class="opts" role="group" aria-label="Filtres">
+    <button type="button" class="chip" id="fsent" aria-pressed="false">Envoyés</button>
+    <button type="button" class="chip" id="fatt" aria-pressed="false">Avec pièce jointe</button>
+    <select id="fcat" class="chip" aria-label="Catégorie du Classeur" hidden><option value="">Classeur : toutes</option></select>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="recent"></div>
+  <div id="status">Gmail, en lecture seule. Ce que tu ouvres reste dans le téléphone, même sans Internet.</div>
+  <div id="errs"></div>
+  <ul id="list"></ul>
+</main>
+<section id="pdfv" aria-modal="true" role="dialog" aria-label="Pièce jointe"><div class="bar"><button class="back" id="pdfback" type="button">← Retour au mail</button><span id="pdft"></span></div><div id="pages"></div></section>
+<section id="view" aria-modal="true" role="dialog" aria-label="Mail">
+  <div class="bar"><button class="back" id="back" type="button">← Retour</button></div>
+  <div id="vbody" class="wrap"></div>
+</section>
+<script src="gm-shim.js"></script>
+<script>
+{
+const G="Gmail",O="Microsoft 365";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtD=d=>{const x=new Date(d);if(isNaN(x))return"";const now=new Date();return x.toLocaleDateString("fr-FR",x.getFullYear()===now.getFullYear()?{day:"numeric",month:"short"}:{day:"numeric",month:"short",year:"numeric"})};
+const fmtFull=d=>{const x=new Date(d);return isNaN(x)?"":x.toLocaleString("fr-FR",{dateStyle:"long",timeStyle:"short"})};
+const size=n=>n>1048576?(n/1048576).toFixed(1).replace(".",",")+" Mo":n>1024?Math.round(n/1024)+" Ko":n?n+" o":"";
+const safeUrl=u=>typeof u==="string"&&u.startsWith("https://")?u:null;
+let mcp=null,dl=null,results=[],cur=null;
+const filt={sent:false,att:false,g:true,o:true};
+
+function errText(e,srv){
+  const s=srv===O?"Outlook (Microsoft 365)":"Gmail";
+  switch(e&&e.code){
+    case"needs_reauth":return s+" doit être reconnecté : claude.ai → Réglages → Connecteurs.";
+    case"server_not_connected":case"selection_required":return s+" n'est pas connecté : vérifie dans claude.ai → Réglages → Connecteurs.";
+    case"not_in_manifest":return"L'accès à "+s+" n'a pas été autorisé pour cette page.";
+    case"blocked_by_policy":return"Cette fonction de "+s+" n'est pas disponible ici.";
+    case"approval_required":return s+" attend ton autorisation.";
+    case"server_unavailable":case"rate_limited":return s+" ne répond pas pour le moment, réessaie dans un instant.";
+    case"response_too_large":return"Réponse trop grosse pour "+s+".";
+    case"held_export":case"not_granted":case"capability_disabled":return e.message||"Les connecteurs ne sont pas disponibles dans cette vue. Ouvre la page dans claude.ai.";
+    default:return s+" : "+((e&&e.message)||"erreur inconnue").slice(0,200);
+  }
+}
+function jsonBlocks(res){
+  const out=[];for(const b of (res&&res.content)||[]){if(b.type==="text"){try{out.push(JSON.parse(b.text))}catch{}}}
+  if(!out.length&&res&&res.payload&&typeof res.payload==="object")out.push(res.payload);
+  return out;
+}
+async function call(srv,tool,input){
+  try{return await mcp.callTool(srv,tool,input)}
+  catch(e){if(e&&e.retryable){await new Promise(r=>setTimeout(r,(e.retryAfterMs||800)+Math.random()*400));return await mcp.callTool(srv,tool,input)}throw e}
+}
+
+/* --- recherches récentes --- */
+const RK="rm-recent";
+function getRecent(){try{return JSON.parse(localStorage.getItem(RK))||[]}catch{return[]}}
+function addRecent(q){try{const r=[q,...getRecent().filter(x=>x!==q)].slice(0,6);localStorage.setItem(RK,JSON.stringify(r))}catch{}drawRecent()}
+function drawRecent(){const r=getRecent();$("#recent").innerHTML=r.map((x,i)=>`<button type="button" data-i="${i}">${esc(x)}</button>`).join("")}
+$("#recent").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("#q").value=getRecent()[+b.dataset.i]||"";search()});
+
+for(const [id,k] of [["#fsent","sent"],["#fatt","att"]]){
+  $(id).addEventListener("click",()=>{filt[k]=!filt[k];$(id).setAttribute("aria-pressed",filt[k]);if($("#q").value.trim())search()});
+}
+
+/* --- recherche --- */
+async function searchGmail(q){
+  let query=q+" -subject:CAPDUJOUR";if(filt.sent)query+=" in:sent";if(filt.att)query+=" has:attachment";
+  const res=await call(G,"search_threads",{query,pageSize:20,view:"THREAD_VIEW_MINIMAL"});
+  const p=jsonBlocks(res)[0]||{};
+  return (p.threads||[]).map(t=>{
+    const ms=t.messages||[];const m=ms[ms.length-1]||{};
+    const mine=(m.labelIds||[]).includes("SENT");
+    const names=m.addressDisplayNames||[];const nm=a=>(names.find(n=>n.emailAddress===a)||{}).displayName||a;
+    return{src:"g",mine,id:t.id,date:m.date,subject:m.subject||"(sans objet)",snippet:unent(m.snippet||""),
+      who:mine?"À : "+(m.toRecipients||[]).map(nm).join(", "):nm(m.sender||""),count:t.messageCount||ms.length,
+      att:false,url:safeUrl(t.viewUrl)};
+  });
+}
+async function searchOutlook(q){
+  let input={query:q+(filt.att?" hasattachments:true":""),limit:20,offset:0};
+  if(filt.sent)input.folderName="Sent Items";
+  const res=await call(O,"outlook_email_search",input);
+  return jsonBlocks(res).filter(x=>x&&x.uri).map(m=>{
+    const mine=typeof m.sender==="string"&&m.sender.startsWith("/O=");
+    const to=(m.namedRecipients||[]).map(r=>r.name||r.address).join(", ")||(m.recipients||[]).join(", ");
+    return{src:"o",mine,id:m.uri,date:m.receivedDateTime||m.sentDateTime,subject:m.subject||"(sans objet)",snippet:(m.summary||"").replace(/\s+/g," ").trim(),
+      who:mine?(to?"À : "+to:"Envoyé par moi"):(m.senderName||m.sender||""),from:m.senderName||"",mid:m.internetMessageId||"",att:!!m.hasAttachments,url:safeUrl(m.webLink?m.webLink:"")};
+  });
+}
+const junk=r=>/CAPDUJOUR/i.test(r.subject)||/Notification Chatter/i.test(r.from||"")||/^Votre résumé quotidien pour/i.test(r.subject);
+const unent=t=>/&[#a-z0-9]+;/i.test(t)?(new DOMParser().parseFromString("<p>"+t.replace(/</g,"&lt;")+"</p>","text/html").body.textContent||t):t;
+let seq=0;
+function render(q,errs,pending){
+  const ng=results.filter(r=>r.src==="g").length,nc=results.filter(r=>r.src==="c").length,no=results.length-ng-nc;
+  $("#errs").innerHTML=errs.map(([s,e])=>`<div class="err">${esc(errText(e,s))}${e&&e.code==="approval_required"?' <button class="btn alt" data-retry>Autoriser</button>':""}</div>`).join("");
+  $("#status").innerHTML=(pending?'<span class="spin"></span>':"")+(results.length?`${results.length} mail${results.length>1?"s":""} `:(pending?"Recherche…":""));
+  $("#list").innerHTML=results.length?results.map((r,i)=>`<li><button class="item ${r.mine?"sentc":"recvc"}" data-i="${i}">
+    <div class="row"><span class="who">${r.mine?"↗ ":"↙ "}${esc(r.mine?r.who.replace(/^À : /,"Envoyé à : "):r.who)}</span><span class="date">${esc(fmtD(r.date))}</span></div>
+    <div class="subj">${esc(r.subject)}</div><div class="snip">${esc(r.snippet)}</div>
+    <div class="tags"><span class="tag${r.src==="c"?" cat":""}">${r.src==="g"?"Gmail":r.src==="c"?"Classeur · "+esc(r.cat):"Outlook"}</span>${r.count>1?`<span class="tag">${r.count} messages</span>`:""}${r.att?'<span class="tag">📎 pièce jointe</span>':""}</div>
+  </button></li>`).join(""):(!pending&&!errs.length?`<li class="empty">Rien trouvé pour « ${esc(q)} ». Essaie un autre mot.</li>`:"");
+}
+function merge(list){
+  results.push(...list.filter(r=>!junk(r)));
+  const seen=new Map();
+  results=results.filter(r=>{if(!r.mid)return true;const p=seen.get(r.mid);if(!p){seen.set(r.mid,r);return true}if(p.who==="Envoyé par moi"&&r.who!=="Envoyé par moi")Object.assign(p,{who:r.who,id:r.id,url:r.url});p.att=p.att||r.att;return false});
+  results.sort((a,b)=>new Date(b.date)-new Date(a.date));
+}
+/* --- Classeur de mails (copie en lecture seule) --- */
+let classeur=null,clsP=null;
+const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function loadClasseur(){return clsP||(clsP=(async()=>{try{const db=await getDb();if(!db)return[];const sn=await db.collection("classeur").limit(2000).get();
+  classeur=sn.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.subject||m.text);
+  const cats=[...new Set(classeur.map(m=>m.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+  const sel=$("#fcat");if(cats.length){sel.innerHTML='<option value="">Classeur : toutes</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join("");sel.hidden=false}
+  return classeur}catch(e){return[]}})())}
+function parseFr(d){const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(d||"");return m?new Date(+m[3],m[2]-1,+m[1]).toISOString():""}
+async function searchClasseur(q){
+  const list=await loadClasseur();const cat=$("#fcat").value;const words=norm(q).split(/\s+/).filter(Boolean);
+  return list.filter(m=>(!cat||m.cat===cat)&&(!filt.att||(m.atts||[]).length)&&words.every(w=>norm([m.subject,m.from,m.cat,m.text,(m.atts||[]).map(a=>a.name).join(" ")].join(" ")).includes(w)))
+    .slice(0,60).map(m=>({src:"c",id:m.id,cat:m.cat||"",date:m.ts?new Date(m.ts).toISOString():parseFr(m.date),subject:m.subject||"(sans objet)",snippet:String(m.text||"").replace(/\s+/g," ").slice(0,220),who:m.from||"",mine:false,att:!!(m.atts||[]).length,url:safeUrl(m.url),doc:m}));
+}
+$("#fcat").addEventListener("change",()=>{$("#fcat").classList.toggle("on",!!$("#fcat").value);if($("#q").value.trim()||$("#fcat").value)search()});
+async function search(){
+  const q=$("#q").value.trim();const catOnly=!q&&$("#fcat").value;if(!q&&!catOnly)return;
+  if(catOnly){const my=++seq;results=[];render("",[],true);const l=await searchClasseur("");if(my!==seq)return;merge(l);render($("#fcat").value,[],false);return}
+  if(!mcp){$("#status").textContent="Connexion aux boîtes mail… réessaie dans quelques secondes.";return}
+  const my=++seq;addRecent(q);$("#q").blur();
+  results=[];const errs=[];const withMail=!$("#fcat").value;let left=1;render(q,errs,true);
+  for(const [srv,fn] of (withMail?[[G,searchGmail]]:[["Classeur",searchClasseur]])){
+    fn(q).then(l=>{if(my===seq)merge(l)},e=>{if(my===seq)errs.push([srv,e])}).finally(()=>{if(my===seq){left--;render(q,errs,left>0)}});
+  }
+}
+$("#f").addEventListener("submit",e=>{e.preventDefault();search()});
+$("#errs").addEventListener("click",e=>{if(e.target.closest("[data-retry]"))search()});
+$("#list").addEventListener("click",e=>{const b=e.target.closest(".item");if(b)openMail(results[+b.dataset.i])});
+
+/* --- lecture --- */
+function htmlToText(h){
+  const d=new DOMParser().parseFromString(h||"","text/html");
+  d.querySelectorAll("style,script,head").forEach(n=>n.remove());
+  d.querySelectorAll("br").forEach(n=>n.replaceWith("\n"));
+  d.querySelectorAll("p,div,tr,li,h1,h2,h3,h4,blockquote").forEach(n=>n.append("\n"));
+  return (d.body?d.body.textContent:"").replace(/ /g," ").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+function attHtml(list){
+  if(!list.length)return"";
+  return `<div class="atts">${list.map(a=>`<div class="att" data-k="${esc(a.k)}"><div><div class="n">📎 ${esc(a.name)}</div><div class="s">${esc([a.type,size(a.size)].filter(Boolean).join(" · "))}</div></div>
+   <div class="btns">${a.src==="c"?'<button class="btn" data-act="cls">Ouvrir</button><button class="btn alt" data-act="dl">Télécharger</button>':/^image\//.test(a.type)?'<button class="btn" data-act="see">Voir</button>':""}${a.src==="g"&&(isPdf(a)||isDocx(a))?'<button class="btn" data-act="pdf">Ouvrir</button>':""}${a.src==="o"&&isMailAtt(a)?'<button class="btn" data-act="read">Ouvrir le mail</button>':a.src==="o"&&!/^image\//.test(a.type)?'<button class="btn" data-act="relay">Ouvrir</button><button class="btn alt" data-act="read">Lire le texte</button>':'<button class="btn alt" data-act="dl">Télécharger</button>'}</div><div class="prev"></div></div>`).join("")}</div>`;
+}
+let attMap={};
+function show(on){$("#view").classList.toggle("on",on);document.body.style.overflow=on?"hidden":""}
+async function openMail(r){
+  cur=r;attMap={};show(true);history.pushState({m:1},"");
+  const vb=$("#vbody");vb.innerHTML=`<h2>${esc(r.subject)}</h2><p class="note"><span class="spin"></span>Ouverture du mail…</p>`;$("#view").scrollTop=0;
+  try{
+    let msgs=[];
+    if(r.src==="c"){
+      const m=r.doc;msgs=[{mine:false,from:m.from||"",to:"",cc:"",date:r.date,text:m.text||"",
+        atts:(m.atts||[]).filter(a=>a.url).map((a,i)=>({k:"c"+r.id+"_"+i,src:"c",url:a.url,name:a.name||"fichier",type:a.type||"",size:a.size||0}))}];
+    }else if(r.src==="g"){
+      const p=jsonBlocks(await call(G,"get_thread",{threadId:r.id,messageFormat:"PLAIN_TEXT"}))[0]||{};
+      msgs=(p.messages||[]).map(m=>{const names=m.addressDisplayNames||[];const nm=a=>{const d=(names.find(n=>n.emailAddress===a)||{}).displayName;return d?d+" <"+a+">":a};
+        return{mine:(m.labelIds||[]).includes("SENT"),from:nm(m.sender||""),to:(m.toRecipients||[]).map(nm).join(", "),cc:(m.ccRecipients||[]).map(nm).join(", "),date:m.date,text:m.plaintextBody||m.snippet||"",
+          atts:(m.attachments||[]).filter(a=>a.filename).map((a,i)=>({k:"g"+m.id+"_"+i,idx:i,src:"g",msgId:m.id,name:a.filename,type:a.mimeType||"",size:a.size||0}))}});
+    }else{
+      const m=jsonBlocks(await call(O,"read_resource",{uri:r.id}))[0]||{};
+      const ad=x=>x?(x.name&&x.name!==x.address?x.name+" <"+x.address+">":x.address):"";
+      const body=m.body||{};
+      msgs=[{mine:!!r.mine||/^$/.test(((m.sender||m.from||{}).address)||""),from:ad(m.sender||m.from),to:(m.toRecipients||[]).map(ad).join(", "),cc:(m.ccRecipients||[]).map(ad).join(", "),date:m.receivedDateTime||m.sentDateTime,
+        text:body.contentType==="html"?htmlToText(body.content):(body.content||m.bodyPreview||""),
+        atts:(m.attachments||[]).filter(a=>!a.isInline).map((a,i)=>({k:"o"+(a.uri||i),src:"o",uri:a.uri,name:a.name||"pièce jointe",type:a.contentType||"",size:a.size||0}))}];
+    }
+    if(cur!==r)return;
+    msgs.forEach(m=>m.atts.forEach(a=>attMap[a.k]=a));
+    const nAtt=Object.keys(attMap).length;
+    vb.innerHTML=`<h2>${esc(r.subject)}</h2><p class="note">${r.src==="g"?"Gmail":r.src==="c"?"Classeur de mails · "+esc(r.cat):"Outlook"}${msgs.length>1?" · "+msgs.length+" messages":""}${nAtt?" · "+nAtt+" pièce"+(nAtt>1?"s jointes":" jointe"):""}</p>`+(r.url?`<div class="openrow"><a class="openl" href="${esc(r.url)}" target="_blank" rel="noopener">Voir le mail original ↗</a>${r.src==="o"?appBtn:""}</div>`:"")+
+      msgs.map(m=>`<article class="msg ${m.mine?"sentc":"recvc"}"><div class="dirl">${m.mine?"↗ Envoyé":"↙ Reçu"}</div><div class="meta"><div><b>De :</b> ${esc(m.from)}</div>${m.to?`<div><b>À :</b> ${esc(m.to)}</div>`:""}${m.cc?`<div><b>Cc :</b> ${esc(m.cc)}</div>`:""}<div>${esc(fmtFull(m.date))}</div></div>
+        <div class="text">${esc(m.text)}</div>${attHtml(m.atts)}</article>`).join("")+(r.url?`<div class="openrow"><a class="openl" href="${esc(r.url)}" target="_blank" rel="noopener">Voir le mail original ↗</a>${r.src==="o"?appBtn:""}</div><p class="note apphint" hidden>Objet copié : dans l\'appli Outlook, appuie sur la loupe et colle-le pour retrouver le mail.</p>`:"");
+  }catch(e){if(cur===r)vb.innerHTML=`<h2>${esc(r.subject)}</h2><div class="err">${esc(errText(e,r.src==="g"?G:O))}</div>`}
+}
+function closeMail(){cur=null;show(false)}
+$("#back").addEventListener("click",()=>history.back());
+addEventListener("popstate",()=>{if($("#pdfv").classList.contains("on")){$("#pdfv").classList.remove("on");$("#pages").innerHTML="";return}if($("#view").classList.contains("on"))closeMail()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#view").classList.contains("on"))history.back()});
+
+/* --- pièces jointes --- */
+function b64ToBlob(b64,type){const bin=atob(b64.replace(/\s/g,""));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:type||"application/octet-stream"})}
+function findBlob(res,type){
+  const seen=new Set();
+  const walk=o=>{if(!o||typeof o!=="object"||seen.has(o))return null;seen.add(o);
+    for(const k of ["blob","data","bytes","content"]){const v=o[k];if(v&&(v instanceof Blob||v instanceof ArrayBuffer||ArrayBuffer.isView(v)))return{raw:v,type:o.mimeType||o.contentType||type}}
+    for(const k of ["blob","data","contentBytes","base64","base64Content"]){const v=o[k];if(typeof v==="string"&&v.length>20&&/^[A-Za-z0-9+/=\s_-]+$/.test(v.slice(0,200)))return{b64:v.replace(/-/g,"+").replace(/_/g,"/"),type:o.mimeType||o.contentType||type}}
+    for(const v of Object.values(o)){const r=walk(v);if(r)return r}return null};
+  return walk(res&&res.content)||walk(res&&res.structuredContent)||walk(res&&res.payload);
+}
+function b64urlToBin(s){s=s.replace(/-/g,"+").replace(/_/g,"/").replace(/\s/g,"");while(s.length%4)s+="=";return atob(s)}
+function dec2047(s){return s.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g,(m,cs,enc,t)=>{try{let bin=enc.toUpperCase()==="B"?atob(t):t.replace(/_/g," ").replace(/=([0-9A-F]{2})/gi,(x,h)=>String.fromCharCode(parseInt(h,16)));return new TextDecoder(cs).decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))}catch{return t}})}
+function hdrs(h){const o={};h.replace(/\r?\n[ \t]+/g," ").split(/\r?\n/).forEach(l=>{const i=l.indexOf(":");if(i>0)o[l.slice(0,i).trim().toLowerCase()]=l.slice(i+1).trim()});return o}
+function param(v,k){if(!v)return null;const st=new RegExp(k+"\\*=([^;]+)","i").exec(v);if(st){const x=st[1].trim().replace(/^"|"$/g,"");const m=/^([^']*)'[^']*'(.*)$/.exec(x);try{return decodeURIComponent(m?m[2]:x)}catch{return x}}
+  const parts=[];const re=new RegExp(k+"\\*(\\d+)\\*?=([^;]+)","gi");let mm;while(mm=re.exec(v))parts[+mm[1]]=mm[2].trim().replace(/^"|"$/g,"");if(parts.length){let x=parts.join("");const m=/^([^']*)'[^']*'(.*)$/.exec(x);try{return decodeURIComponent(m?m[2]:x)}catch{return x}}
+  const r=new RegExp("(?:^|;)\\s*"+k+"=(\"([^\"]*)\"|[^;]+)","i").exec(v);return r?dec2047((r[2]??r[1]).trim()):null}
+function mimeAtts(bin){
+  const out=[];
+  const walk=raw=>{const sp=raw.search(/\r?\n\r?\n/);if(sp<0)return;const h=hdrs(raw.slice(0,sp));const body=raw.slice(sp).replace(/^\r?\n\r?\n/,"");
+    const ct=h["content-type"]||"text/plain";
+    if(/^multipart\//i.test(ct)){const b=param(ct,"boundary");if(!b)return;body.split("--"+b).slice(1).forEach(p=>{if(!p.startsWith("--"))walk(p.replace(/^\r?\n/,""))});return}
+    const name=param(h["content-disposition"],"filename")||param(ct,"name");
+    if(!name)return;
+    const te=(h["content-transfer-encoding"]||"").toLowerCase();
+    let data=te==="base64"?atob(body.replace(/[^A-Za-z0-9+/=]/g,"")):te==="quoted-printable"?body.replace(/=\r?\n/g,"").replace(/=([0-9A-F]{2})/gi,(x,hh)=>String.fromCharCode(parseInt(hh,16))):body;
+    out.push({name,type:ct.split(";")[0].trim(),bytes:Uint8Array.from(data,c=>c.charCodeAt(0))});
+  };
+  walk(bin);return out;
+}
+const blobCache={};
+let dbp=null;const getDb=()=>dbp||(dbp=(window.claude&&claude.use)?claude.use("db").catch(()=>null):Promise.resolve(null));
+async function keyOf(u){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32)}
+const watches={};
+async function openStored(d,a,prev){
+  const r=await fetch(d.url);if(!r.ok)throw{code:"no_file"};
+  const blob=await r.blob();blobCache[a.k]=blob;
+  if(isPdf(a)){prev.innerHTML="";await showPdf(blob,a.name)}
+  else if(isDocx(a)){prev.innerHTML="";await showDocx(blob,a.name)}
+  else if(/^image\//.test(a.type)){prev.innerHTML="";const img=new Image();img.src=URL.createObjectURL(blob);prev.append(img)}
+  else{prev.innerHTML='<p class="note">Fichier prêt.</p>';if(dl)await dl.save({filename:a.name,data:blob})}
+}
+async function relayOpen(a,prev){
+  if(blobCache[a.k]&&isPdf(a)){await showPdf(blobCache[a.k],a.name);return}
+  if(blobCache[a.k]&&isDocx(a)){await showDocx(blobCache[a.k],a.name);return}
+  const db=await getDb();if(!db)throw{code:"no_db"};
+  const key=await keyOf(a.uri);const ref=db.doc("files/"+key);
+  const snap=await ref.get();
+  if(snap.exists){await openStored(snap.data(),a,prev);return}
+  const rq=db.doc("requests/"+key);const rs=await rq.get();
+  if(!rs.exists)await rq.set({uri:a.uri,name:a.name,type:a.type||"",at:Date.now(),status:"pending"});
+  prev.innerHTML='<p class="note"><span class="spin"></span>Chargement du contenu…</p>';
+  try{
+    const res=await call(O,"read_resource",{uri:a.uri});
+    const t=(res.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n\n").trim();
+    if(!prev.dataset.arrived){
+      prev.innerHTML=`<p class="note waitn"><span class="spin"></span>Voici le contenu du fichier. La version originale (avec sa mise en page) arrive dans l'heure au plus tard et s'affichera ici toute seule.</p><div class="paper">${esc(t||"Pas de texte lisible dans ce fichier.")}</div>`;
+    }
+  }catch(e){prev.innerHTML='<p class="note"><span class="spin"></span>La version originale arrive d\'ici peu et s\'affichera ici toute seule.</p>'}
+  if(watches[key])return;
+  watches[key]=ref.onSnapshot(sn=>{if(sn.exists){try{watches[key]()}catch{}delete watches[key];prev.dataset.arrived=1;prev.innerHTML='<p class="note">Fichier arrivé.</p>';if(cur)openStored(sn.data(),a,prev).catch(()=>{prev.innerHTML='<div class="err">Le fichier est arrivé mais n\'a pas pu s\'ouvrir.</div>'})}},()=>{});
+}
+const appBtn='<a class="openl alt" data-app href="intent://#Intent;scheme=ms-outlook;package=com.microsoft.office.outlook;end" target="_blank" rel="noopener">Appli Outlook</a>';
+document.addEventListener("click",e=>{const a=e.target.closest("[data-app]");if(!a||!cur)return;try{navigator.clipboard&&navigator.clipboard.writeText(cur.subject).catch(()=>{})}catch{}document.querySelectorAll(".apphint").forEach(h=>h.hidden=false)},true);
+const isMailAtt=a=>/^message\//i.test(a.type||"")||/\.(eml|msg)$/i.test(a.name||"")||a.odata==='item';
+const isDocx=a=>/wordprocessingml/i.test(a.type)||/\.docx$/i.test(a.name);
+let mamLib=null;
+async function showDocx(blob,name){
+  const v=$("#pdfv"),pg=$("#pages");$("#pdft").textContent=name;pg.innerHTML='<p class="note"><span class="spin"></span>Ouverture…</p>';v.classList.add("on");v.scrollTop=0;history.pushState({p:1},"");
+  try{
+    if(!mamLib){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");mamLib=window.mammoth}
+    const r=await mamLib.convertToHtml({arrayBuffer:await blob.arrayBuffer()});
+    const d=new DOMParser().parseFromString(r.value,"text/html");d.querySelectorAll("script,iframe,object,embed").forEach(n=>n.remove());
+    d.querySelectorAll("*").forEach(n=>[...n.attributes].forEach(at=>{if(/^on/i.test(at.name)||(at.name==="href"&&/^\s*javascript:/i.test(at.value)))n.removeAttribute(at.name)}));
+    d.querySelectorAll("a[href]").forEach(n=>{n.target="_blank";n.rel="noopener"});
+    pg.innerHTML='<div class="docx"></div>';pg.firstChild.innerHTML=d.body.innerHTML;
+  }catch(e){pg.innerHTML='<p class="note">Impossible d\'afficher ce document ici. Utilise « Lire le texte ».</p>'}
+}
+const isPdf=a=>/pdf/i.test(a.type)||/\.pdf$/i.test(a.name);
+let pdfLib=null;
+function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("load"));document.head.append(s)})}
+async function getPdf(){
+  if(pdfLib)return pdfLib;
+  const B="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  await loadScript(B+"pdf.worker.min.js");await loadScript(B+"pdf.min.js");
+  pdfLib=window.pdfjsLib;pdfLib.GlobalWorkerOptions.workerSrc=B+"pdf.worker.min.js";return pdfLib;
+}
+async function showPdf(blob,name){
+  const v=$("#pdfv"),pg=$("#pages");$("#pdft").textContent=name;pg.innerHTML='<p class="note"><span class="spin"></span>Ouverture…</p>';v.classList.add("on");v.scrollTop=0;history.pushState({p:1},"");
+  try{
+    const lib=await getPdf();
+    const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    pg.innerHTML="";
+    const W=Math.min(2400,Math.min(pg.clientWidth-24,900)*(window.devicePixelRatio||1)*1.5);
+    for(let i=1;i<=doc.numPages;i++){
+      if(!v.classList.contains("on"))return;
+      const page=await doc.getPage(i);const vp0=page.getViewport({scale:1});const vp=page.getViewport({scale:W/vp0.width});
+      const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;pg.append(c);
+      await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    }
+  }catch(e){pg.innerHTML='<p class="note">Impossible d\'afficher ce PDF ici. Utilise « Télécharger ».</p>'}
+}
+$("#pdfback").addEventListener("click",()=>history.back());
+async function fetchAtt(a){
+  if(blobCache[a.k])return blobCache[a.k];
+  if(a.src==="c"){const r=await fetch(a.url);if(!r.ok)throw{code:"no_file"};const b=await r.blob();return blobCache[a.k]=a.type?new Blob([b],{type:a.type}):b}
+  let res;
+  if(a.src==="g"){
+    const p=jsonBlocks(await call(G,"get_message",{messageId:a.msgId,messageFormat:"RAW"}))[0]||{};
+    if(!p.raw)throw{code:"no_file"};
+    const all=mimeAtts(b64urlToBin(p.raw));
+    const hit=all.find(x=>x.name===a.name)||all[a.idx];
+    if(!hit)throw{code:"no_file"};
+    return blobCache[a.k]=new Blob([hit.bytes],{type:a.type||hit.type||"application/octet-stream"});
+  }
+  res=await call(O,"read_resource",{uri:/^image\//.test(a.type)?a.uri:a.uri+(a.uri.includes("?")?"&":"?")+"as=file"});
+  const f=findBlob(res,a.type);
+  if(!f){const diag=((res&&res.content)||[]).map(b=>b.type+(b.resource?"("+Object.keys(b.resource).join("/")+")":"")).join(", ");throw{code:"no_file",diag}}
+  return blobCache[a.k]=f.raw?new Blob([f.raw],{type:f.type||a.type}):b64ToBlob(f.b64,f.type||a.type);
+}
+$("#vbody").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const box=b.closest(".att"),a=attMap[box.dataset.k],prev=box.querySelector(".prev"),act=b.dataset.act;
+  const lbl=b.textContent;b.disabled=true;b.innerHTML='<span class="spin"></span>'+esc(lbl);
+  const srv=a.src==="g"?G:O;
+  try{
+    if(act==="relay"){await relayOpen(a,prev)}
+    else if(act==="cls"){const blob=await fetchAtt(a);
+      if(isPdf(a)){prev.innerHTML="";await showPdf(blob,a.name)}else if(isDocx(a)){prev.innerHTML="";await showDocx(blob,a.name)}
+      else if(/^image\//.test(a.type)){prev.innerHTML="";const img=new Image();img.alt=a.name;img.src=URL.createObjectURL(blob);prev.append(img)}
+      else{if(!dl)throw{code:"no_dl"};await dl.save({filename:a.name,data:blob});prev.innerHTML='<p class="note">Fichier proposé au téléchargement.</p>'}}
+    else if(act==="read"){
+      const res=await call(O,"read_resource",{uri:a.uri});
+      const t=(res.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n\n");
+      prev.innerHTML=isMailAtt(a)?`<article class="msg recvc"><div class="dirl">✉ Mail joint</div><div class="text">${esc(t||"Ce mail joint est vide.")}</div></article>`:`<div class="text">${esc(t||"Pas de texte lisible dans ce fichier.")}</div>`;
+    }else{
+      const blob=await fetchAtt(a);
+      if(act==="pdf"){if(isDocx(a))await showDocx(blob,a.name);else await showPdf(blob,a.name);prev.innerHTML=""}
+      else if(act==="see"){prev.innerHTML="";const img=new Image();img.alt=a.name;img.src=URL.createObjectURL(blob);prev.append(img)}
+      else{
+        if(!dl)throw{code:"no_dl"};
+        await dl.save({filename:a.name,data:blob});
+        prev.innerHTML='<p class="note">Fichier proposé au téléchargement.</p>';
+      }
+    }
+  }catch(err){
+    const c=err&&err.code;
+    let m=c==="no_file"?(a.src==="o"?"Outlook ne laisse pas encore cette page récupérer le fichier. Utilise « Lire » pour voir son texte, ou « Ouvrir dans Outlook » en haut du mail pour le télécharger.":"Ce fichier n'a pas pu être récupéré ici (trop lourd ?). Ouvre le mail dans Gmail pour le télécharger.")+(err.diag?" [détail : "+err.diag+"]":"")
+      :c==="no_db"?"Le relais n'est pas disponible dans cette vue. Ouvre l'appli dans claude.ai.":c==="no_dl"?"Le téléchargement n'est pas disponible dans cette vue (ouvre la page dans l'appli Claude ou claude.ai)."
+      :(err&&err.name==="AbortError")||c==="cancelled"||c==="declined"?"Téléchargement annulé.":errText(err,srv);
+    prev.innerHTML=`<div class="err">${esc(m)}</div>`;
+  }finally{b.disabled=false;b.textContent=lbl}
+});
+
+/* --- démarrage --- */
+drawRecent();
+loadClasseur();
+(async()=>{
+  const c=window.claude;
+  if(!c||!c.use){$("#status").textContent="Ouvre cette page dans claude.ai ou l'appli Claude pour accéder à tes boîtes mail.";return}
+  c.use("downloads").then(d=>{dl=d}).catch(()=>{});
+  try{mcp=await c.use("mcp")}catch{mcp=null}
+  if(!mcp){$("#status").textContent="Les connecteurs Gmail et Outlook ne sont pas disponibles dans cette vue. Ouvre la page dans claude.ai, connecté à ton compte.";return}
+  if($("#q").value.trim())search();
+})();
+}
+</script>
+</body>
+</html>

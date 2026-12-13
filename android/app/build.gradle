@@ -110,6 +110,17 @@ android {
             buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/motscroises/"'
             buildConfigField "boolean", "BUNDLED", 'true'
         }
+        gotomail {
+            dimension "appli"
+            buildConfigField "String", "APK_NAME", '"GoToMail"'
+            applicationId "fr.manu.gotomail"
+            resValue "string", "app_name", "Go to Mail"
+            buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/gotomail/"'
+            buildConfigField "boolean", "BUNDLED", 'true'
+            // connexion Gmail : même page Google que le Classeur, puis retour dans Go to Mail
+            manifestPlaceholders = [authScheme: "frmanugotomail"]
+            buildConfigField "String", "AUTH_SCHEME", '"frmanugotomail"'
+        }
         paris {
             dimension "appli"
             buildConfigField "String", "APK_NAME", '"Paris"'
@@ -132,6 +143,7 @@ android {
         classeur { assets.srcDirs = ["$buildDir/www-classeur"] }
         quotidien { assets.srcDirs = ["$buildDir/www-quotidien"] }
         plu { assets.srcDirs = ["$buildDir/www-plu"] }
+        gotomail { assets.srcDirs = ["$buildDir/www-gotomail"] }
     }
 
     buildFeatures {
@@ -221,4 +233,10 @@ tasks.register('copyWwwPlu', Copy) {
     from(rootProject.file('../plu-src')) { exclude 'sw.js', '.git', '.git/**', '.github/**', 'README.md', '.nojekyll' }
     into "$buildDir/www-plu/www"
 }
-preBuild.dependsOn 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwMots', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'
+// Go to Mail : dossier gotomail/ du dépôt (Gmail direct, mails gardés dans le téléphone).
+tasks.register('copyWwwGotomail', Copy) {
+    from(rootProject.file('../gotomail')) { exclude 'sw.js', 'build-page.py' }
+    into "$buildDir/www-gotomail/www"
+    from(cdnLibs) { into 'cdn' }
+}
+preBuild.dependsOn 'copyWwwGotomail', 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwMots', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'
