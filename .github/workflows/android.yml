@@ -115,6 +115,25 @@ jobs:
       - name: Build APKs
         run: gradle assembleCoffreRelease assembleDepensesRelease assembleVenteRelease assemblePokerRelease assembleClasseurRelease assembleQuotidienRelease assembleMetrodoRelease assembleCoursesRelease assembleFusionRelease assembleParisRelease assembleMotsRelease assemblePluRelease assembleGotomailRelease
 
+      - name: Sécurité - même clé et même nom que les applis déjà publiées
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          SIGNER=/usr/local/lib/android/sdk/build-tools/36.0.0/apksigner
+          AAPT=/usr/local/lib/android/sdk/build-tools/36.0.0/aapt2
+          gh release download applis-android -p Coffre.apk -O ancien-coffre.apk --clobber
+          NEW=android/app/build/outputs/apk/coffre/release/app-coffre-release.apk
+          a=$($SIGNER verify --print-certs ancien-coffre.apk | grep 'SHA-256 digest')
+          b=$($SIGNER verify --print-certs "$NEW" | grep 'SHA-256 digest')
+          echo "publiée : $a"; echo "nouvelle : $b"
+          $AAPT dump badging ancien-coffre.apk | grep -E "^package|debuggable|targetSdk"
+          $AAPT dump badging "$NEW" | grep -E "^package|debuggable|targetSdk"
+          [ -n "$a" ] && [ "$a" = "$b" ] || { echo "::error::Clé différente : publication arrêtée"; exit 1; }
+          $AAPT dump badging "$NEW" | grep -q "package: name='fr.manu.coffre'" || { echo "::error::Nom d'appli différent"; exit 1; }
+          rm -f ancien-coffre.apk
+
       - name: Publier seulement les APK dont le contenu a changé
         if: github.ref == 'refs/heads/main'
         working-directory: .
