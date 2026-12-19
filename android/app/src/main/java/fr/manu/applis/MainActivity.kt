@@ -91,8 +91,10 @@ class MainActivity : AppCompatActivity() {
                 val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
                 v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
-            }
-            insets
+                // La marge est déjà faite ici : la page ne doit pas en rajouter une seconde
+                // (sinon grand vide en haut et en-tête qui chevauche la recherche).
+                android.view.WindowInsets.CONSUMED
+            } else insets
         }
         // Coffre : pas d'aperçu du contenu dans l'écran des applis récentes (Android 13 et plus).
         // Les captures d'écran restent possibles.
