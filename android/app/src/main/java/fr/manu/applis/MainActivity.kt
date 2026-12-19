@@ -84,6 +84,16 @@ class MainActivity : AppCompatActivity() {
             addView(web, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
+        // Android 15 et plus : l'appli s'étend sous la barre d'état. On garde le contenu
+        // entre la barre d'état, la barre du bas et le clavier, comme avant.
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            }
+            insets
+        }
         // Coffre : pas d'aperçu du contenu dans l'écran des applis récentes (Android 13 et plus).
         // Les captures d'écran restent possibles.
         if (BuildConfig.APK_NAME == "Coffre" && Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)

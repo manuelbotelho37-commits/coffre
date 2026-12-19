@@ -3,7 +3,7 @@ name: Applis Android (Go to Mail, Coffre, Dépenses, Vente, Poker, Classeur, Quo
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, 'claude/**' ]
     paths:
       - 'android/**'
       - 'courses/**'
@@ -105,17 +105,18 @@ jobs:
         run: |
           SDKMANAGER=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
           yes | $SDKMANAGER --licenses >/dev/null || true
-          $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          $SDKMANAGER "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Build APKs
-        run: gradle assembleCoffreDebug assembleDepensesDebug assembleVenteDebug assemblePokerDebug assembleClasseurDebug assembleQuotidienDebug assembleMetrodoDebug assembleCoursesDebug assembleFusionDebug assembleParisDebug assembleMotsDebug assemblePluDebug assembleGotomailDebug
+        run: gradle assembleCoffreRelease assembleDepensesRelease assembleVenteRelease assemblePokerRelease assembleClasseurRelease assembleQuotidienRelease assembleMetrodoRelease assembleCoursesRelease assembleFusionRelease assembleParisRelease assembleMotsRelease assemblePluRelease assembleGotomailRelease
 
       - name: Publier seulement les APK dont le contenu a changé
+        if: github.ref == 'refs/heads/main'
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,7 +141,7 @@ jobs:
               echo "$nom : rien n'a changé, pas de nouvelle version."
             else
               echo "$nom : contenu changé, nouvelle version $GITHUB_RUN_NUMBER."
-              cp "android/app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk" "$nom.apk"
+              cp "android/app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "$nom.apk"
               echo "$GITHUB_RUN_NUMBER" > "$nom.version.txt"
               a_envoyer="$a_envoyer $nom.apk"
             fi
@@ -168,3 +169,10 @@ jobs:
             gh release upload applis-android version.txt --clobber
           fi
           gh release upload applis-android empreintes.txt --clobber
+
+      - name: Garder l'APK Coffre pour vérification (branches de travail)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coffre-verif
+          path: android/app/build/outputs/apk/coffre/release/app-coffre-release.apk

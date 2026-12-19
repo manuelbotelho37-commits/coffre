@@ -5,11 +5,11 @@ plugins {
 
 android {
     namespace 'fr.manu.applis'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         minSdk 29
-        targetSdk 34
+        targetSdk 36
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
         versionName "1.0"
         // adresse de retour après la connexion Gmail (utile seulement pour le Classeur)
@@ -144,6 +144,16 @@ android {
         quotidien { assets.srcDirs = ["$buildDir/www-quotidien"] }
         plu { assets.srcDirs = ["$buildDir/www-plu"] }
         gotomail { assets.srcDirs = ["$buildDir/www-gotomail"] }
+    }
+
+    // Version « finale » (pas « essai ») : même clé que les versions déjà installées,
+    // donc la mise à jour passe par-dessus et les données sont gardées.
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+        }
     }
 
     buildFeatures {
