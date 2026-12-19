@@ -54,7 +54,21 @@ class MainActivity : AppCompatActivity() {
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val cb = fileCallback ?: return@registerForActivityResult
         fileCallback = null
-        cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
+        cb.onReceiveValue(pickedUris(res.resultCode, res.data))
+    }
+
+    /**
+     * Photos choisies dans la galerie : quand on peut en choisir plusieurs, la galerie
+     * les rend dans une « liste » (ClipData) et pas dans data. L'ancien code ne lisait
+     * que data : la photo choisie n'arrivait alors jamais dans la note.
+     */
+    private fun pickedUris(code: Int, data: Intent?): Array<Uri>? {
+        if (code != RESULT_OK || data == null) return null
+        val out = ArrayList<Uri>()
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) c.getItemAt(i).uri?.let { out.add(it) } }
+        data.data?.let { if (!out.contains(it)) out.add(it) }
+        if (out.isEmpty()) return WebChromeClient.FileChooserParams.parseResult(code, data)
+        return out.toTypedArray()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
