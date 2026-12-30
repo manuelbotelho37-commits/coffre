@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Omaha</title>
-<meta name="claude:search" content="Application en français pour étudier les mains de départ au poker Pot Limit Omaha à 4 cartes en cash game à 6 joueurs. On choisit sa position, la situation, le tapis et ses quatre cartes, et elle répond passer, payer ou relancer avec les raisons. Comprend un tableau coloré par famille, le classement des 270 725 mains et un entraînement. Style sombre, noir et or, avec de vraies cartes.">
+<meta name="claude:search" content="Application en français pour étudier les mains de départ au poker Pot Limit Omaha à 4 cartes en cash game à 6 joueurs. On choisit sa position, la situation, le tapis et ses quatre cartes, et elle répond passer, payer ou relancer avec les raisons. Comprend un tableau coloré par famille, le classement des 270 725 mains un entraînement qui repropose les erreurs, un journal de session, un comparateur de mains et une fiche mémo. Style sombre, noir et or, avec de vraies cartes.">
 <meta name="theme-color" content="#0c0c0e">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -34,6 +34,8 @@ h1{font-size:30px;background:var(--grad);-webkit-background-clip:text;background
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--gdim);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
 nav a{flex:1;max-width:170px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600}
 nav a[aria-current]{color:var(--gold2)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#aide{flex:none;min-height:44px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--gdim);border-radius:12px;color:var(--gold2);text-decoration:none;font-weight:600;font-size:15px}#aide[aria-current]{background:var(--gold);color:#17140c}
+.ret{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;color:var(--gold2);font-weight:600}.ret+h2{margin-top:4px}
 .sub{color:var(--mut)}.pt{font-size:14.5px;color:var(--mut)}
 
 /* cartes */
@@ -91,6 +93,13 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
 .lst{display:grid;gap:0}.lst>button{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);text-align:left;width:100%}
 .lst .k{--k:36px}.lst .in{flex:1;line-height:1.25}.lst .in b{display:block}.lst .in small{color:var(--mut);font-size:14px}.pas{border-radius:9px;padding:6px 10px;font-weight:700;font-size:15px;flex:none;width:84px;text-align:center}
 
+/* journal, comparateur, mémo */
+.jl{display:flex;align-items:center;border-top:1px solid var(--line)}.jl>button:first-child{flex:1;display:flex;align-items:center;gap:10px;padding:10px 0;text-align:left}.lst .jl .k{--k:31px}.jl .main{gap:2px}.jl .x{width:44px;height:48px;font-size:24px;color:var(--mut)}
+#jour .bloc:first-child{border:0}.jg{display:grid;gap:0 32px}
+.c2x{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;max-width:640px}.c2x .k{--k:clamp(36px,10vw,58px)}.c2x .main{justify-content:center}.c2x>div{display:flex;justify-content:center}.c2x .vd{border-radius:12px;padding:10px 6px;font:700 25px/1.1 var(--t)}
+.cr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;text-align:center;border-top:1px solid var(--line);padding:9px 0;max-width:640px}.cr small{grid-column:1/-1;font-size:14px;color:var(--mut)}.cr b{font-weight:600}.cr .g{color:var(--gold2);font-weight:700}.cr .g::after{content:" ✓"}
+.mms{display:grid;gap:8px}.mm{border-radius:14px;padding:11px 14px}.mm h3{color:inherit;font-size:22px;margin-bottom:4px}.mm p{margin:0;font-weight:600;line-height:1.35}
+
 /* entraînement */
 .quiz{text-align:center}.quiz .main{justify-content:center;margin:14px 0}.quiz .k{--k:clamp(60px,17vw,84px)}.quiz .q{font:700 27px/1.15 var(--t)}
 .rep{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:14px 0}.rep .btn{min-height:60px;font-size:19px}
@@ -101,12 +110,12 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gold2);color:#17140c;font-weight:700;border-radius:12px;padding:10px 18px;z-index:30;width:max-content;max-width:90vw;text-align:center}
 #charge{padding:60px 0;text-align:center}
 @media(min-width:640px){.g52 div{grid-template-columns:repeat(13,minmax(0,1fr));gap:5px}.g52 .k{height:58px;flex-direction:column;gap:0}.lig{grid-template-columns:minmax(0,1fr) auto minmax(0,1.5fr)}.lig .cs{grid-column:auto}.fil{grid-template-columns:1fr 1fr}.fil .chips{grid-column:1/-1}.lst .k{--k:42px}}
-@media(min-width:700px){#dec{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.table{height:clamp(300px,44vw,400px)}#mes .k{--k:clamp(38px,6vw,58px)}.siege{width:62px}#gau{position:sticky;top:64px}#dro{padding-top:14px}}
+@media(min-width:700px){.jg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mms{grid-template-columns:1fr 1fr}#dec{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.table{height:clamp(300px,44vw,400px)}#mes .k{--k:clamp(38px,6vw,58px)}.siege{width:62px}#gau{position:sticky;top:64px}#dro{padding-top:14px}}
 @media(max-width:380px){.lst .k{--k:31px}.lst>button{gap:8px}.pas{width:74px;padding:6px 4px}}
 </style>
 </head>
 <body>
-<header><div class="w"><img src="icon-192.png" alt="" id="logo"><h1>Omaha</h1><div id="etat"></div></div></header>
+<header><div class="w"><img src="icon-192.png" alt="" id="logo"><h1>Omaha</h1><div id="etat"></div><a id="aide" href="#guide">Guide</a></div></header>
 <main class="w">
 <div id="charge" role="status">Chargement des 270 725 mains…</div>
 
@@ -125,6 +134,7 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
   <h2>Les meilleures mains à jouer</h2>
   <div class="ch posd" style="margin-top:8px"><label class="l" for="p1">Ta position</label><select id="p1" data-posd></select></div>
   <p class="sub" id="tabs" style="margin-top:10px"></p>
+  <button class="btn or" data-memo>Voir la fiche mémo de cette place</button>
   <div class="note" id="tabn"></div>
   <div class="leg"><span class="c1">85 à 100 %</span><span class="c2">55 à 84 %</span><span class="c3">25 à 54 %</span><span class="c4">8 à 24 %</span><span class="c5">0 à 7 %</span></div>
   <p class="pt">Chaque case donne la part de ces mains que tu joues. Ce n’est pas ta chance de gagner le coup. Touche une case pour voir les mains.</p>
@@ -144,6 +154,9 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
 </section>
 
 <section id="entrainement" hidden><div id="quiz"></div></section>
+<section id="journal" hidden><div id="jour"></div></section>
+<section id="comparer" hidden><div id="comp"></div></section>
+<section id="memo" hidden><div id="memoc"></div></section>
 <section id="guide" hidden><div class="guide" id="guidec"></div></section>
 </main>
 <nav aria-label="Écrans">
@@ -151,7 +164,7 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
 <a href="#tableau"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/></svg>Par position</a>
 <a href="#mains"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Mains</a>
 <a href="#entrainement"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/></svg>S’entraîner</a>
-<a href="#guide"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.6-5-2-8-1.6v14C7 18 10 18.4 12 20c2-1.6 5-2 8-1.6v-14C17 4 14 4.4 12 6zM12 6v14"/></svg>Guide</a>
+<a href="#journal"><svg viewBox="0 0 24 24"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17M9.5 8.5h6M9.5 12.5h6"/></svg>Journal</a>
 </nav>
 <div id="voile" hidden></div><div id="pick" role="dialog" aria-label="Choisir mes quatre cartes" hidden></div><div id="toast" role="status" hidden></div>
 <script src="moteur.js"></script>

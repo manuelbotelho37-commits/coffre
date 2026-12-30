@@ -3,7 +3,7 @@ const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']
 const fr = (n,d=1) => Number(n).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d}), pc = (n,d=1) => fr(n,d)+' %';
 const QN = ['','Excellente main','Bonne main','Jouable selon la situation','Marginale','À éviter'];
 const CLEF = 'omaha.etat';
-const NEUF = () => ({v:1, t:0, pos:'CO', sit:'open', adv:null, tapis:100, deja:true, strict:false, main:[48,44,41,37], fav:[], hist:[], fs:'', fa:'', fam:'', quiz:{n:0,ok:0,trop:0,manque:0,pos:{}}, qm:'open'});
+const NEUF = () => ({v:1, t:0, pos:'CO', sit:'open', adv:null, tapis:100, deja:true, strict:false, main:[48,44,41,37], fav:[], hist:[], fs:'', fa:'', fam:'', cmp:[], err:[], jr:[], quiz:{n:0,ok:0,trop:0,manque:0,pos:{}}, qm:'open'});
 const ENS = {pos:POS, sit:Object.keys(SIT), tapis:[50,100,150,200,300]};
 /* Ne garde que des valeurs connues : une sauvegarde abîmée ne doit jamais bloquer l'appli. */
 function propre(o) {
@@ -14,7 +14,12 @@ function propre(o) {
   if (main(o.main)) n.main = [...o.main];
   for (const k of ['fav','hist']) if (Array.isArray(o[k])) n[k] = o[k].filter(m => main(m) && m.length === 4).slice(0,k === 'fav' ? 500 : 12);
   if (o.quiz) { for (const k of ['n','ok','trop','manque']) n.quiz[k] = Math.max(0, o.quiz[k]|0); for (const p of POS) { const a = o.quiz.pos && o.quiz.pos[p]; if (Array.isArray(a)) n.quiz.pos[p] = [a[0]|0, a[1]|0, a[2]|0]; } }
-  if (o.qm === 'ici') n.qm = 'ici';
+  if (main(o.cmp) && o.cmp.length === 4) n.cmp = [...o.cmp];
+  const sit = x => Array.isArray(x) && x.length === 5 && POS.includes(x[0]) && ENS.sit.includes(x[1]) && (x[2] === null || POS.includes(x[2])) && ENS.tapis.includes(x[3]) && !impossible({pos:x[0],sit:x[1],deja:!!x[4]});
+  const ok4 = q => q && main(q.h) && q.h.length === 4 && sit(q.x);
+  if (Array.isArray(o.err)) n.err = o.err.filter(ok4).slice(0,200).map(q => ({h:[...q.h], x:[...q.x], ok:q.ok === 1 ? 1 : 0}));
+  if (Array.isArray(o.jr)) n.jr = o.jr.filter(s => s && Number.isFinite(s.d) && Array.isArray(s.m)).slice(0,200).map(s => ({d:s.d, n:Math.min(99999,Math.max(0,s.n|0)), m:s.m.filter(q => ok4(q) && [0,1,2].includes(q.r)).slice(0,1500).map(q => ({h:[...q.h], x:[...q.x], r:q.r}))}));
+  if (o.qm === 'ici' || o.qm === 'err') n.qm = o.qm;
   if (['','DS','SS','R','T'].includes(o.fs)) n.fs = o.fs; if (['','2','1','0','j'].includes(o.fa)) n.fa = o.fa; if (o.fam === 'FAV' || FN[o.fam]) n.fam = o.fam;
   return n;
 }
@@ -81,7 +86,7 @@ function decision() {
    <div class="jau"><b>Contre une main au hasard</b><span>${pc(m.e1)}</span><i style="--p:${m.e1}%"></i></div>
    <div class="jau"><b>Contre trois bonnes mains</b><span>${pc(m.e3)}</span><i style="--p:${m.e3}%"></i><small>Avec quatre joueurs, la moyenne serait de 25 %.</small></div>
    <p class="pt">Simulation de 60 000 coups par main, faite pour cette appli. À ne pas confondre avec le pourcentage de mains à jouer.</p></div>
-  <div class="rg"><button class="btn" data-fav>${fav ? 'Retirer de mes mains' : 'Garder cette main'}</button><button class="btn" data-fam="${m.fam}">Voir la famille</button></div>
+  <div class="rg"><button class="btn" data-fav>${fav ? 'Retirer de mes mains' : 'Garder cette main'}</button><button class="btn" data-comparer>Comparer à une autre main</button><button class="btn" data-fam="${m.fam}">Voir la famille</button></div>
   <p class="pt" style="margin-top:12px">${SRC[s.t.src]}. Le choix exact des mains à l’intérieur d’une famille est toujours une estimation.</p>`;
 }
 function reglages(x) {
@@ -97,8 +102,8 @@ function reglages(x) {
 function pose(h) { E.main = h; if (h.length === 4) { const k = cle(h); E.hist = [[...h], ...E.hist.filter(o => cle(o) !== k)].slice(0,12); } garder(); }
 
 /* ---------- Choix des cartes ---------- */
-let avant = null;
-function ouvrir() { avant = document.activeElement; if (E.main.length === 4) prov = []; else prov = [...E.main]; $('voile').hidden = $('pick').hidden = false; choix(); $('pick').querySelector('.g52 button').focus({preventScroll:true}); }
+let avant = null, but = 'main';
+function ouvrir(b) { but = b === 'jour' || b === 'cmp' ? b : 'main'; avant = document.activeElement; prov = but === 'main' && E.main.length < 4 ? [...E.main] : []; $('voile').hidden = $('pick').hidden = false; choix(); $('pick').querySelector('.g52 button').focus({preventScroll:true}); }
 let prov = [];
 function choix() {
   $('pick').innerHTML = `<div class="pt4"><span class="main">${[0,1,2,3].map(i => prov[i] != null ? carte(prov[i]) : '<span class="k v"><b></b></span>').join('')}</span><button class="btn" data-fermer>Fermer</button></div><div class="g52">${[0,1,2,3].map(s => `<div>${[12,11,10,9,8,7,6,5,4,3,2,1,0].map(v => { const c = v*4+s, on = prov.includes(c); return `<button data-c="${c}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${NOMS[v]} de ${CN[s]}">${carte(c)}</button>`; }).join('')}</div>`).join('')}</div>`;
@@ -151,8 +156,11 @@ function liste() {
 }
 
 /* ---------- Entraînement ---------- */
-let Q = null, sur = false;
+let Q = null, sur = false, der2 = '';
 function tirage() {
+  const L = E.qm === 'err' ? E.err : E.qm === 'open' && Math.random() < .3 ? E.err.filter(o => o.x[1] === 'open' && o.x[3] === 100) : [], L2 = L.filter(o => canon(o.h)+o.x.join() !== der2), C2 = L2.length ? L2 : E.qm === 'err' ? L : [];
+  if (E.qm === 'err' && !L.length) { Q = {non:'Aucune erreur à revoir. Les mains que tu rates ici ou dans ton journal arrivent dans cette liste.'}; return; }
+  if (C2.length) { const o = C2[Math.floor(Math.random()*C2.length)], x = ctx(long(o.x)); der2 = canon(o.h)+o.x.join(); Q = {x, m:trouver(o.h), h:[...o.h], rep:null, revu:true}; return; }
   const pos = E.qm === 'ici' ? E.pos : POS[Math.floor(Math.random()*5)], x = E.qm === 'ici' ? ctx() : ctx({pos, sit:'open', tapis:100});
   if (x.non) { Q = {x, non:x.non}; return; }
   const s = strategie(x), lim = s.t.tot >= 100 ? s.t.rel : s.t.tot;
@@ -162,23 +170,138 @@ function tirage() {
 }
 function quiz() {
   if (!Q || (E.qm === 'ici' && !Q.rep && Q.cle !== JSON.stringify(ctx()))) { tirage(); if (E.qm === 'ici') Q.cle = JSON.stringify(ctx()); }
-  const S = E.quiz, z = $('quiz'), t = `<h2>Dois-tu entrer dans ce coup ?</h2><div class="seg" style="max-width:520px"><button data-qm="open" aria-pressed="${E.qm === 'open'}">Ouverture, au hasard</button><button data-qm="ici" aria-pressed="${E.qm === 'ici'}">Ma situation</button></div>`;
+  const S = E.quiz, z = $('quiz'), t = `<h2>Dois-tu entrer dans ce coup ?</h2><div class="seg" style="max-width:520px"><button data-qm="open" aria-pressed="${E.qm === 'open'}">Au hasard</button><button data-qm="ici" aria-pressed="${E.qm === 'ici'}">Ma situation</button><button data-qm="err" aria-pressed="${E.qm === 'err'}">Mes erreurs (${E.err.length})</button></div>`;
   if (Q.non) { z.innerHTML = t+`<div class="note">${Q.non}</div>`; return; }
   const {x,m,h} = Q, s = strategie(x), a = s.A[m.i], pay = s.pp > 0;
   const ops = [0,...(pay ? [1] : []),2].filter(o => !(o === 0 && x.sit === 'limp' && x.pos === 'BB'));
   let suite;
   if (Q.rep == null) suite = `<div class="rep">${ops.map(o => `<button class="btn" data-rep="${o}">${verbe(x,o)}</button>`).join('')}</div>`;
   else { const ok = Q.rep === a, q = a ? s.Q[m.i] : Math.max(4,s.Q[m.i]), an = analyse(h);
-    suite = `<div class="verdict c${ok ? 1 : 5}" style="text-align:left;margin:14px 0"><strong>${ok ? 'Bien joué' : !a ? 'Main en trop' : !Q.rep ? 'Occasion manquée' : 'Presque'}</strong><div class="m">${verbe(x,a)}</div><p>${QN[q]}. ${phrase(x,m,s,a)}</p></div><ul class="pl ${a ? '' : 'mo'}" style="text-align:left">${raisons(an,a).slice(0,2).map(t => `<li>${t}</li>`).join('')}</ul><div class="rg" style="margin-top:12px"><button class="btn" data-voir="${h}">Analyser</button><button class="btn or" data-suivant>Main suivante</button></div>`; }
+    suite = `<div class="verdict c${ok ? 1 : 5}" style="text-align:left;margin:14px 0"><strong>${ok ? 'Bien joué' : !a ? 'Main en trop' : !Q.rep ? 'Occasion manquée' : 'Presque'}</strong><div class="m">${verbe(x,a)}</div><p>${QN[q]}. ${phrase(x,m,s,a)}${Q.mot ? ' '+Q.mot : ''}</p></div><ul class="pl ${a ? '' : 'mo'}" style="text-align:left">${raisons(an,a).slice(0,2).map(t => `<li>${t}</li>`).join('')}</ul><div class="rg" style="margin-top:12px"><button class="btn" data-voir="${h}">Analyser</button><button class="btn or" data-suivant>Main suivante</button></div>`; }
   const lp = POS.filter(p => S.pos[p] && S.pos[p][0]);
-  z.innerHTML = t+`<div style="max-width:560px"><div class="quiz"><p class="q" style="margin:20px 0 0">${x.pos}, ${POSN[x.pos]}</p><p class="sub">${resume(x)}</p>${main(h)}</div>${suite}
+  z.innerHTML = t+`<div style="max-width:560px"><div class="quiz"><p class="q" style="margin:20px 0 0">${x.pos}, ${POSN[x.pos]}</p><p class="sub">${resume(x)}${Q.revu ? '<br>À revoir : une de tes erreurs.' : ''}</p>${main(h)}</div>${suite}
   <div class="bloc"><h3>Tes résultats</h3>${S.n ? `<div class="st3"><div><b>${pc(100*S.ok/S.n,0)}</b>de bonnes réponses sur ${S.n}</div><div><b>${S.trop}</b>${S.trop > 1 ? 'mains jouées en trop' : 'main jouée en trop'}</div><div><b>${S.manque}</b>${S.manque > 1 ? 'occasions manquées' : 'occasion manquée'}</div></div>${lp.map(p => `<div class="jau"><b>${p}</b><span>${S.pos[p][2]} en trop sur ${S.pos[p][0]}</span><i style="--p:${100*S.pos[p][1]/S.pos[p][0]}%"></i></div>`).join('')}<p class="pt">La barre montre tes bonnes réponses. Les mains proches de la limite sortent plus souvent qu’à une vraie table.</p><button class="btn" data-zero>${sur ? 'Confirmer la remise à zéro' : 'Remettre à zéro'}</button>` : '<p class="sub">Réponds à une première main pour voir tes résultats, dont le nombre de mains jouées en trop.</p>'}</div></div>`;
 }
 function raisons(an,a) { const l = (a ? an.plus : [...an.moins,...an.dom]).filter(t => !/^(Aucun |Peu de risques)/.test(t)); return l.length ? l : [a ? 'Main équilibrée, sans gros défaut.' : 'Main correcte, mais trop juste pour cette place.']; }
 function repondre(r) {
   if (Q.rep != null) return; const s = strategie(Q.x), a = s.A[Q.m.i], S = E.quiz, p = S.pos[Q.x.pos] = S.pos[Q.x.pos] || [0,0,0];
   Q.rep = r; S.n++; p[0]++; if (r === a) { S.ok++; p[1]++; } else if (r && !a) { S.trop++; p[2]++; } else if (!r && a) S.manque++;
+  Q.mot = noterErreur(Q.h,Q.x,r === a) || (r === a ? '' : 'Elle reviendra dans tes erreurs.');
   garder(); quiz();
+}
+
+/* ---------- Situation en version courte, pour le journal et la révision ---------- */
+const court = x => [x.pos, x.sit, x.adv, x.tapis, x.deja ? 1 : 0];
+const long = t => ({pos:t[0], sit:t[1], adv:t[2], tapis:t[3], deja:!!t[4]});
+/* Une erreur revient à l'entraînement jusqu'à deux bonnes réponses de suite. */
+const memeErr = (h,x) => { const k = canon(h)+court(x).join(); return E.err.findIndex(o => canon(o.h)+o.x.join() === k); };
+function noterErreur(h, x, juste) {
+  const i = memeErr(h,x);
+  if (!juste) { if (i >= 0) E.err.splice(i,1); E.err.unshift({h:[...h], x:court(x), ok:0}); E.err.length = Math.min(E.err.length,200); return ''; }
+  if (i < 0) return ''; if (++E.err[i].ok < 2) return 'Encore une bonne réponse et cette main sort de tes erreurs.'; E.err.splice(i,1); return 'Main acquise : elle sort de tes erreurs.';
+}
+
+/* ---------- Journal ---------- */
+let J = null, jsur = '';
+const MAXJ = 1500;
+const entre = (x,r) => r > 0 && !(x.sit === 'limp' && x.pos === 'BB' && r === 1);
+const fait = (x,r) => r === 1 && x.sit === 'open' && x.pos !== 'SB' ? 'Juste payer' : verbe(x,r);
+const juge = o => { const x = ctx({...long(o.x), strict:false}); if (x.non) return null; const m = trouver(o.h), s = strategie(x), a = s.A[m.i]; return {x, m, s, a, r:o.r, trop:o.r > 0 && !a, manque:!o.r && a > 0, autre:o.r > 0 && a > 0 && o.r !== a}; };
+const jour = t => { const d = new Date(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); return d[0].toUpperCase()+d.slice(1); };
+function journal() {
+  if (!J) J = {pos:E.pos, sit:'open', adv:null, tapis:E.tapis, deja:true, main:[], vu:0, dit:''};
+  const z = $('jour'), S = E.jr; if (J.vu !== 'tout' && !S[J.vu]) J.vu = 0;
+  const tete = '<h2>Journal de session</h2>';
+  if (!S.length) { z.innerHTML = tete+'<p>Après une partie, note les mains que tu as jouées. L’appli te montre celles qu’il fallait passer.</p><button class="btn or" data-jn>Commencer une session</button>'; return; }
+  const tout = J.vu === 'tout', L = (tout ? S : [S[J.vu]]).flatMap(s => s.m.map((o,i) => ({o, si:S.indexOf(s), i, g:juge(o)}))).filter(l => l.g);
+  const n = L.length, ent = L.filter(l => entre(l.g.x,l.o.r)).length, trop = L.filter(l => l.g.trop), man = L.filter(l => l.g.manque), aut = L.filter(l => l.g.autre), bon = L.filter(l => !l.g.trop && !l.g.manque && !l.g.autre);
+  const avec = tout ? S.filter(s => s.n) : S[J.vu].n ? [S[J.vu]] : [], recu = avec.reduce((t,s) => t+Math.max(s.n,s.m.length),0);
+  const La = L.filter(l => avec.includes(S[l.si])), ea = La.filter(l => entre(l.g.x,l.o.r)).length, ca = La.filter(l => entre(l.g.x,l.g.a) ).length;
+  const rang = l => `<div class="jl"><button data-jv="${l.si},${l.i}">${main(l.o.h)}<span class="in"><b>${l.g.x.pos}, ${fait(l.g.x,l.o.r).toLowerCase()}</b><small>${resume(l.g.x)}</small></span><span class="pas c${!l.g.a ? 5 : verbe(l.g.x,l.g.a) === 'Parole' ? 0 : l.g.s.Q[l.g.m.i]}">${verbe(l.g.x,l.g.a)}</span></button><button class="x" data-jx="${l.si},${l.i}" aria-label="Effacer cette main">×</button></div>`;
+  const bloc = (t,d,l) => l.length ? `<h3 style="margin-top:22px">${t} (${l.length})</h3><p class="pt">${d}</p><div class="lst">${l.slice(0,60).map(rang).join('')}</div>${l.length > 60 ? '<p class="pt">Seules les 60 plus récentes sont affichées.</p>' : ''}` : '';
+  const x = ctx({pos:J.pos, sit:J.sit, adv:J.adv, tapis:J.tapis, deja:J.deja, strict:false}), a = x.non ? [] : adversaires(x);
+  const ops = [0,1,2].filter(o => !(o === 0 && x.sit === 'limp' && x.pos === 'BB')), seg = (k,l,v) => `<div class="seg">${l.map(([c,t]) => `<button data-${k}="${c}" aria-pressed="${c === v}">${t}</button>`).join('')}</div>`;
+  const form = tout ? '' : `<div class="bloc"><h3>Ajouter une main</h3><div class="ch" style="margin-top:0"><span>Ta position</span>${seg('jpos',POS.map(p => [p,p]),J.pos)}</div>
+  <div class="ch"><label class="l" for="jsit">Que s’est-il passé avant toi ?</label><select id="jsit">${Object.entries(SIT).map(([k,v]) => `<option value="${k}"${k === J.sit ? ' selected' : ''}>${v.n}</option>`).join('')}</select></div>
+  ${J.sit === 'tb' ? `<div class="ch"><span>Avais-tu relancé en premier ?</span>${seg('jdeja',[['1','Oui'],['0','Non']],J.deja ? '1' : '0')}</div>` : ''}
+  ${a.length ? `<div class="ch"><span>${x.sit === 'tb' ? 'Qui a surrelancé ?' : 'Qui a relancé ?'}</span>${seg('jadv',a.map(p => [p,p]),x.adv)}</div>` : ''}
+  <div class="ch"><span>Tapis en grosses blindes</span>${seg('jtap',ENS.tapis.map(t => [t,t === 300 ? '300+' : t]),J.tapis)}</div>
+  ${x.non ? `<div class="note">${x.non}</div>` : `<div class="ch"><span>Tes cartes</span><button data-pick="jour" aria-label="Choisir les cartes de cette main">${J.main.length === 4 ? main(J.main) : '<span class="main">'+'<span class="k v"><b>+</b></span>'.repeat(4)+'</span>'}</button></div>
+  ${J.main.length === 4 ? `<div class="ch"><span>Qu’as-tu fait ?</span><div class="rep" style="margin:0">${ops.map(o => `<button class="btn" data-jr="${o}">${fait(x,o)}</button>`).join('')}</div></div>` : ''}`}
+  ${J.dit ? `<div class="verdict c${J.dit.c}" style="margin-top:14px" role="status"><strong style="font-size:28px">${J.dit.t}</strong><p>${J.dit.p}</p></div>` : ''}</div>`;
+  const lp = POS.map(p => [p, L.filter(l => l.g.x.pos === p && l.o.r > 0)]).filter(l => l[1].length);
+  z.innerHTML = tete+`<div class="ch posd"><label class="l" for="jses">Session</label><select id="jses">${S.map((s,i) => `<option value="${i}"${i === J.vu ? ' selected' : ''}>${jour(s.d)}${S.filter(o => jour(o.d) === jour(s.d)).length > 1 ? ', '+new Date(s.d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : ''} (${s.m.length})</option>`).join('')}${S.length > 1 ? `<option value="tout"${tout ? ' selected' : ''}>Toutes mes sessions</option>` : ''}</select></div>
+  <div class="rg" style="margin-top:10px"><button class="btn" data-jn>Nouvelle session</button></div>
+  <div class="jg"><div>${form}</div><div><div class="bloc"><h3>Bilan</h3>${n ? `<div class="st3"><div><b>${trop.length}</b>à passer, sur ${n} ${n > 1 ? 'notées' : 'notée'}</div><div><b>${man.length}</b>${man.length > 1 ? 'occasions manquées' : 'occasion manquée'}</div><div><b>${bon.length}</b>${bon.length > 1 ? 'bonnes décisions' : 'bonne décision'}</div></div>` : '<p class="sub">Ajoute une première main pour voir ton bilan.</p>'}
+  ${tout ? '' : `<label class="l" for="jnb">Mains reçues en tout pendant la session (facultatif)</label><input type="text" inputmode="numeric" id="jnb" value="${S[J.vu].n || ''}" placeholder="Exemple : 120" style="max-width:220px">`}
+  ${recu && ea ? `<div style="margin-top:14px"><div class="jau"><b>Ton taux d’entrée</b><span>${pc(100*ea/recu)}</span><i style="--p:${100*ea/recu}%"></i></div><div class="jau"><b>En suivant les conseils</b><span>${pc(100*ca/recu)}</span><i style="--p:${100*ca/recu}%"></i><small>Calculé sur les mains que tu as notées et les ${fr(recu,0)} mains reçues. Note toutes tes mains jouées pour un résultat juste.</small></div></div>` : ''}
+  ${lp.length ? `<h3 style="margin-top:18px">Mains en trop par place</h3>${lp.map(([p,l]) => { const t = l.filter(o => o.g.trop).length; return `<div class="jau"><b>${p}</b><span>${t} sur ${l.length} ${l.length > 1 ? 'jouées' : 'jouée'}</span><i style="--p:${100*t/l.length}%"></i></div>`; }).join('')}` : ''}</div>
+  ${bloc('Il fallait passer','À droite, le conseil. Ces mains reviennent dans « Mes erreurs » à l’entraînement.',trop)}${bloc('Occasions manquées','Des mains passées qui se jouaient.',man)}${bloc('Mauvaise action','Il fallait jouer, mais autrement.',aut)}${bloc('Bien joué','',bon)}
+  ${tout ? '' : `<button class="btn" data-jdel style="margin-top:22px">${jsur === 'del' ? 'Confirmer : effacer cette session' : 'Effacer cette session'}</button>`}
+  <p class="pt" style="margin-top:14px">Le journal garde tes 1 500 dernières mains. La sélection stricte n’y est pas appliquée.</p></div></div>`;
+}
+function jajoute(r) {
+  const x = ctx({pos:J.pos, sit:J.sit, adv:J.adv, tapis:J.tapis, deja:J.deja, strict:false}), o = {h:[...J.main], x:court(x), r}, g = juge(o);
+  E.jr[J.vu].m.unshift(o); let t = E.jr.reduce((n,s) => n+s.m.length,0); for (let i = E.jr.length-1; t > MAXJ && i >= 0; i--) while (t > MAXJ && E.jr[i].m.length) { E.jr[i].m.pop(); t--; }
+  if (g.trop || g.manque || g.autre) noterErreur(o.h,x,false);
+  J.dit = {c:g.trop ? 5 : g.manque || g.autre ? 4 : 1, t:g.trop ? 'Il fallait passer' : g.manque ? 'Elle se jouait' : g.autre ? 'Il fallait '+verbe(x,g.a).toLowerCase() : 'Bonne décision', p:nom(o.h)+'. '+(g.a ? '' : raisons(analyse(o.h),0)[0]+' ')+phrase(x,g.m,g.s,g.a)};
+  J.main = [];
+}
+function clicJournal(d) {
+  if ('jn' in d) { if (!E.jr.length || E.jr[0].m.length) E.jr.unshift({d:Date.now(), n:0, m:[]}); else E.jr[0].d = Date.now(); E.jr.length = Math.min(E.jr.length,200); if (J) { J.vu = 0; J.dit = ''; } }
+  else if (d.jpos) { J.pos = d.jpos; if (J.sit === 'bb' && J.pos !== 'BB') J.sit = 'raise'; } else if (d.jadv) J.adv = d.jadv; else if (d.jtap) J.tapis = +d.jtap; else if (d.jdeja) J.deja = d.jdeja === '1';
+  else if (d.jr) { jajoute(+d.jr); }
+  else if (d.jv) { const [s,i] = d.jv.split(',').map(Number), o = E.jr[s].m[i]; pose([...o.h]); Object.assign(E,long(o.x)); garder(); aller('decision'); return true; }
+  else if (d.jx) { if (jsur !== d.jx) { jsur = d.jx; dire('Touche encore × pour effacer cette main'); return true; } const [s,i] = d.jx.split(',').map(Number); E.jr[s].m.splice(i,1); J.dit = ''; }
+  else if ('jdel' in d) { if (jsur !== 'del') { jsur = 'del'; journal(); return true; } E.jr.splice(J.vu,1); J.vu = 0; J.dit = ''; }
+  else return false;
+  if (!d.jr) { if (!('jn' in d) && !d.jx && !('jdel' in d)) J.dit = ''; } jsur = ''; garder(); journal(); return true;
+}
+
+/* ---------- Comparateur ---------- */
+function comparer() {
+  const z = $('comp'), x = ctx(), H = [E.main, E.cmp];
+  const col = i => `<div><button data-pick="${i ? 'cmp' : 'main'}" aria-label="Changer la main ${i+1}">${H[i].length === 4 ? main(H[i]) : '<span class="main">'+'<span class="k v"><b>+</b></span>'.repeat(4)+'</span>'}</button></div>`;
+  let s = `<a class="ret" href="#decision">Retour à ma main</a><h2>Comparer deux mains</h2><div class="ch posd"><label class="l" for="p3">Ta position</label><select id="p3" data-posd></select></div><p class="sub" style="margin-top:10px">${resume(x)}.</p><div class="c2x">${col(0)}${col(1)}</div>`;
+  if (x.non) s += `<div class="note">${x.non}</div>`;
+  else if (H.some(h => h.length < 4)) s += '<p class="sub">Touche les cartes vides pour choisir la deuxième main.</p>';
+  else {
+    const t = strategie(x), A = H.map(analyse), m = A.map(o => o.m), a = m.map(o => t.A[o.i]), C = m.map(o => t.C[o.i]);
+    s += `<div class="c2x">${[0,1].map(i => `<div class="vd c${a[i] ? t.Q[m[i].i] : Math.max(4,t.Q[m[i].i])}">${verbe(x,a[i])}</div>`).join('')}</div>`;
+    const lig = (n,v,f,sens) => { const g = v[0] === v[1] ? -1 : (v[0] > v[1]) === (sens > 0) ? 0 : 1; return `<div class="cr"><small>${n}</small><b class="${g === 0 ? 'g' : ''}">${f(v[0],0)}</b><b class="${g === 1 ? 'g' : ''}">${f(v[1],1)}</b></div>`; };
+    const sv = {DS:3,SS:2,T:1,R:0}, jou = m.map(o => POS.slice(0,5).filter(p => strategie(ctx({pos:p,sit:'open'})).A[o.i] > 0));
+    if (C[0] < 100 || C[1] < 100) s += lig('Classement ici (plus petit, meilleur)',C,v => v >= 100 ? 'Hors sélection' : pc(Math.max(.1,v),v < 10 ? 1 : 0),-1);
+    s += lig('Famille',[0,0],(v,i) => FN[m[i].fam].n,1)+lig('Couleurs assorties',m.map(o => sv[o.su]),(v,i) => SUITC[m[i].su],1)+lig('Couleur à l’as',A.map(o => o.max),v => v ? v > 1 ? 'Deux fois' : 'Oui' : 'Non',1)
+     +lig('Flops avec quinte (sur 286)',A.map(o => o.q.n),v => v,1)+lig('Contre une main au hasard',m.map(o => o.e1),v => pc(v),1)+lig('Contre trois bonnes mains',m.map(o => o.e3),v => pc(v),1)
+     +lig('S’ouvre en',jou.map(l => l.length),(v,i) => v === 5 ? 'Toutes les places' : v ? jou[i].join(', ') : 'Aucune place',1);
+    const n = C[0] <= C[1] ? 0 : 1, G = A[n], P = A[1-n], g = m[n], p = m[1-n], R = [];
+    if (sv[g.su] > sv[p.su]) R.push(`Elle a ${{DS:'deux couleurs assorties',SS:'une couleur assortie',T:'des cartes de la même couleur'}[g.su]}, contre ${{SS:'une seule',T:'trois ou quatre cartes de la même couleur',R:'aucune'}[p.su]} pour l’autre.`);
+    if (G.max > P.max) R.push('Elle peut faire la couleur maximale, à l’as.');
+    if (G.pq > P.pq+.12) R.push(`Ses cartes se suivent mieux : quinte possible sur ${G.q.n} flops, contre ${P.q.n}.`);
+    const hp = o => o.k === 'BR' || !o.pairs.length ? -1 : o.pairs[0]; if (hp(g) > hp(p)) R.push(`Elle a une paire ${hp(g) === 12 ? 'd’as' : 'de '+NOMS[hp(g)]+(hp(g) >= 9 ? 's' : '')}${hp(p) >= 0 ? ', plus haute que celle de l’autre' : ''}.`);
+    if (p.k === 'BR' && g.k !== 'BR') R.push('L’autre a trois cartes identiques ou plus, dont au moins une perdue.');
+    const iso = o => o.moins.find(l => /^Cartes? isolée/.test(l)); if (iso(P) && !iso(G)) R.push('L’autre a une carte isolée, qui n’aide ni la quinte ni la couleur.');
+    if (g.e3 > p.e3+1) R.push(`Elle gagne plus souvent contre plusieurs joueurs : ${pc(g.e3)} contre ${pc(p.e3)}.`);
+    s += canon(H[0]) === canon(H[1]) ? '<div class="note">Ce sont deux mains équivalentes : elles se jouent pareil.</div>' : C[0] >= 100 && C[1] >= 100 ? '<div class="note">Aucune de ces deux mains n’aurait dû être ouverte ici.</div>'
+     : `<div class="bloc" style="border:0"><h3>Pourquoi la ${n ? 'deuxième' : 'première'} est meilleure</h3><ul class="pl">${(R.length ? R : ['L’écart est faible : ces deux mains se valent presque.']).map(l => `<li>${l}</li>`).join('')}</ul>${a[0] === a[1] ? `<p class="sub" style="margin-top:8px">Ici, la décision est pourtant la même : ${verbe(x,a[0]).toLowerCase()}.</p>` : ''}</div>`;
+    s += `<p class="pt">${SRC[t.t.src]}. L’ordre exact des mains est une estimation.</p>`;
+  }
+  z.innerHTML = s; segpos();
+}
+
+/* ---------- Fiche mémo ---------- */
+const COURT = {AA:'As',KK:'Rois',QQ:'Dames',JJ:'Valets',TT:'10',PM:'9-9 à 6-6',PP:'5-5 à 2-2',G0:'4 cartes qui se suivent',G1:'Suite avec 1 trou',G2:'Suite avec 1 grand trou',AG:'As et grosses cartes',AM:'As et cartes moyennes',AP:'As et petites cartes',AX:'As et cartes sans lien',XX:'Sans as ni lien'};
+const PETIT = new Set(['AA','KK','QQ','JJ','TT','PM','PP']);
+function memo() {
+  const z = $('memoc'), pos = E.pos, tete = '<a class="ret" href="#tableau">Retour aux mains par position</a><h2>Fiche mémo</h2><div class="ch posd"><label class="l" for="p4">Ta position</label><select id="p4" data-posd></select></div>';
+  if (pos === 'BB') { z.innerHTML = tete+`<div class="note">En grosse blinde, tu n’ouvres jamais : tu défends. Choisis l’action d’avant dans « Ma main » pour savoir quoi faire.</div>`; return segpos(); }
+  const s = strategie(ctx({pos, sit:'open', tapis:100, strict:false})), T = {};
+  if (pos === 'SB') for (const m of M) if (COURT[m.k]) { const o = T[m.k] = T[m.k] || {DS:[0,0],SS:[0,0],R:[0,0],T:[0,0]}; o[m.su][0] += m.n; if (s.A[m.i]) o[m.su][1] += m.n; }
+  const G = [[],[],[],[]];
+  for (const k in COURT) { const v = pos === 'SB' ? ['DS','SS','R'].map(u => 100*T[k][u][1]/T[k][u][0]) : GUIDE[pos][k]; G[v.every(q => q >= 84.5) ? 0 : v[1] >= 54.5 ? 1 : v[0] >= 54.5 ? 2 : 3].push(k); }
+  const n = s.pr+s.pp, b = (i,c,t) => G[i].length ? `<div class="mm c${c}"><h3>${t}</h3>${[['Paires',G[i].filter(k => PETIT.has(k))],['Autres',G[i].filter(k => !PETIT.has(k))]].filter(l => l[1].length).map(([q,l]) => `<p>${q === 'Paires' ? '<b>Paires :</b> ' : '<b>Sans paire :</b> '}${l.map(k => COURT[k][0].toLowerCase()+COURT[k].slice(1)).join(', ')}.</p>`).join('')}</div>` : '';
+  z.innerHTML = tete+`<p style="margin:12px 0"><b style="font:700 34px/1 var(--t);color:var(--gold2)">${pc(n)}</b> des mains, soit environ 1 sur ${fr(100/n)}.${pos === 'SB' ? ` Tu relances ${pc(s.pr)} et tu complètes ${pc(s.pp)}.` : ' Tu entres toujours en relançant.'}</p><div class="mms">${b(0,1,'Toujours')}${b(1,2,'Avec au moins une couleur assortie')}${b(2,3,'Seulement avec deux couleurs assorties')}${b(3,5,'À passer le plus souvent')}</div>
+  <p class="pt" style="margin-top:12px">Quand personne n’est entré avant toi, à 100 BB. « Toujours » veut dire au moins 85 % du temps, les deux groupes suivants plus d’une fois sur deux. Trois ou quatre cartes de la même couleur se jouent plus serré, et trois cartes identiques se passent. ${pos === 'SB' ? 'Répartition estimée à partir du' : 'Source :'} guide Upswing Poker.</p>`; segpos();
 }
 
 /* ---------- Guide ---------- */
@@ -210,24 +333,26 @@ async function exporter() {
 }
 
 /* ---------- Navigation et gestes ---------- */
-const VUES = {decision, tableau, mains:liste, entrainement:quiz, guide};
+const VUES = {decision, tableau, mains:liste, entrainement:quiz, journal, comparer, memo, guide}, PARENT = {comparer:'decision', memo:'tableau'};
 const vue = () => VUES[location.hash.slice(1)] ? location.hash.slice(1) : 'decision';
 let der = '';
 function dessiner() {
-  const v = vue(); for (const k in VUES) $(k).hidden = k !== v; document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  const v = vue(); for (const k in VUES) $(k).hidden = k !== v; document.querySelectorAll('nav a,#aide').forEach(a => a.getAttribute('href') === '#'+(PARENT[v] || v) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   $('etat').innerHTML = `${esc(E.pos)}, ${E.tapis}${E.tapis === 300 ? '+' : ''} BB${E.strict ? '<br>Sélection stricte' : ''}`; segpos(); VUES[v](); if (v !== der) { scrollTo(0,0); der = v; }
 }
 const aller = v => { if (vue() === v) dessiner(); else location.hash = v; };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (e.target.id === 'voile') fermer(); return; } const d = b.dataset;
-  if (d.c != null) { const c = +d.c; prov = prov.includes(c) ? prov.filter(o => o !== c) : [...prov, c].slice(0,4); if (prov.length === 4) { pose([...prov]); fermer(); dessiner(); } else choix(); return; }
+  if (d.c != null) { const c = +d.c; prov = prov.includes(c) ? prov.filter(o => o !== c) : [...prov, c].slice(0,4); if (prov.length === 4) { if (but === 'jour') { J.main = [...prov]; J.dit = ''; } else if (but === 'cmp') { E.cmp = [...prov]; garder(); } else pose([...prov]); fermer(); dessiner(); } else choix(); return; }
   if ('fermer' in d) return fermer();
-  if (b.id === 'mes' || 'pick' in d) return ouvrir();
+  if (b.id === 'mes' || 'pick' in d) return ouvrir(d.pick);
+  if (clicJournal(d)) return;
   if (d.pos) { E.pos = d.pos; if (E.sit === 'bb' && d.pos !== 'BB') E.sit = 'raise'; montre = 40; }
   else if (d.adv) E.adv = d.adv; else if (d.tapis) E.tapis = +d.tapis; else if (d.deja) E.deja = d.deja === '1'; else if ('strict' in d) E.strict = !E.strict;
   else if ('hasard' in d) { const h = new Set(); while (h.size < 4) h.add(Math.floor(Math.random()*52)); pose([...h]); }
   else if (d.hist) pose([...E.hist[+d.hist]]);
-  else if (d.voir) { pose(d.voir.split(',').map(Number)); if (vue() === 'entrainement' && Q) Object.assign(E, {pos:Q.x.pos, sit:Q.x.sit, tapis:Q.x.tapis, adv:Q.x.adv}); garder(); return aller('decision'); }
+  else if (d.voir) { pose(d.voir.split(',').map(Number)); if (vue() === 'entrainement' && Q) Object.assign(E, {pos:Q.x.pos, sit:Q.x.sit, tapis:Q.x.tapis, adv:Q.x.adv, deja:Q.x.deja}); garder(); return aller('decision'); }
+  else if ('comparer' in d) return aller('comparer'); else if ('memo' in d) return aller('memo');
   else if ('fav' in d) { const k = cle(E.main), n = E.fav.filter(h => cle(h) !== k); if (n.length === E.fav.length) { n.unshift([...E.main]); dire('Main gardée'); } E.fav = n; }
   else if (d.fam) { E.fam = d.fam; E.fs = d.su || ''; E.fa = ''; texte = $('cherche').value = ''; montre = 40; garder(); return aller('mains'); }
   else if (d.fs != null) { E.fs = d.fs; montre = 40; } else if (d.fa != null) { E.fa = d.fa; montre = 40; }
@@ -241,8 +366,11 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'sit') { E.sit = e.target.value; if (E.sit === 'bb') E.pos = 'BB'; garder(); dessiner(); }
   if (e.target.dataset.posd != null) { E.pos = e.target.value; if (E.sit === 'bb' && E.pos !== 'BB') E.sit = 'raise'; montre = 40; garder(); dessiner(); }
+  if (e.target.id === 'jsit') { J.sit = e.target.value; if (J.sit === 'bb') J.pos = 'BB'; J.dit = ''; journal(); }
+  if (e.target.id === 'jses') { J.vu = e.target.value === 'tout' ? 'tout' : +e.target.value; J.dit = ''; jsur = ''; journal(); }
+  if (e.target.id === 'jnb') { E.jr[J.vu].n = Math.min(99999, parseInt(e.target.value.replace(/\D/g,''),10) || 0); garder(); journal(); }
   if (e.target.id === 'fam') { E.fam = e.target.value; montre = 40; garder(); liste(); }
-  if (e.target.id === 'fic' && e.target.files[0]) e.target.files[0].text().then(t => { const o = JSON.parse(t); if (!o.donnees || !o.donnees[CLEF]) throw 0; E = propre(JSON.parse(o.donnees[CLEF])); garder(); dessiner(); dire('Sauvegarde récupérée'); }).catch(() => dire('Ce fichier n’est pas une sauvegarde d’Omaha'));
+  if (e.target.id === 'fic' && e.target.files[0]) e.target.files[0].text().then(t => { const o = JSON.parse(t); if (!o.donnees || !o.donnees[CLEF]) throw 0; E = propre(JSON.parse(o.donnees[CLEF])); J = Q = null; garder(); dessiner(); dire('Sauvegarde récupérée'); }).catch(() => dire('Ce fichier n’est pas une sauvegarde d’Omaha'));
 });
 $('cherche').addEventListener('input', e => { texte = e.target.value; montre = 40; liste(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) fermer(); });
@@ -259,7 +387,7 @@ $('logo').addEventListener('error', () => $('logo').remove());
     const id = await u.id(); if (!id) return; const doc = db.doc('data/users/'+id+'/etat'), sn = await doc.get(); let loin = null;
     if (sn.exists) try { loin = JSON.parse(sn.data().json); } catch {}
     if (!sn.exists && sn.metadata && sn.metadata.fromCache) return;
-    nuage = doc; if (loin && (+loin.t || 0) > E.t) { E = propre(loin); try { localStorage.setItem(CLEF, JSON.stringify(E)); } catch {} dessiner(); } else if (E.t) garder();
+    nuage = doc; if (loin && (+loin.t || 0) > E.t) { E = propre(loin); J = Q = null; try { localStorage.setItem(CLEF, JSON.stringify(E)); } catch {} dessiner(); } else if (E.t) garder();
     if (vue() === 'guide') guide();
   } catch {}
 })();
