@@ -122,6 +122,8 @@ function impossible(x) {
   return '';
 }
 
+/* Places où rester ne coûte rien : on ne passe jamais. En 5/5, la petite blinde a déjà mis autant que la grosse. */
+const gratis = x => x.sit === 'limp' && x.pos === 'BB' || x.sbr === 1 && x.pos === 'SB' && (x.sit === 'open' || x.sit === 'limp');
 /* ---------- Part des mains à jouer ---------- */
 function cibles(x) {
   const st = x.tapis, d = {50:[1.2,.95],100:[1,1],150:[.88,1],200:[.75,.97],300:[.65,.94]}[st];
@@ -129,10 +131,10 @@ function cibles(x) {
   const E = (t, src) => { const r = t[0]*d[0], tot = Math.max(t[1]*d[1], r); return {rel:r*strict, tot:tot*strict, src, sur:TOTAL}; };
   if (x.sit === 'open') {
     const m = PROF[st][x.pos], r = OUV[x.pos]*m, tot8 = x.pos === 'U8' || x.pos === 'M8', src = st === 100 ? (tot8 ? 'mate' : 'guide') : st > 150 || tot8 ? 'estim' : 'total';
-    if (x.pos === 'SB') return {rel:r*strict, tot:(r+10.9)*strict, src};
+    if (x.pos === 'SB') return {rel:r*strict, tot:gratis(x) ? 100 : (r+10.9)*strict, src:gratis(x) && src === 'guide' ? 'estim' : src};
     return {rel:r*strict, tot:r*strict, src};
   }
-  if (x.sit === 'limp') { const t = E(E_LIMP[x.pos],'estim'); if (x.pos === 'BB') t.tot = 100; return t; }
+  if (x.sit === 'limp') { const t = E(E_LIMP[x.pos],'estim'); if (gratis(x)) t.tot = 100; return t; }
   if (x.sit === 'raise' || x.sit === 'bb') return E(E_RAISE[x.pos][x.adv], st === 100 && MATE.has(x.pos+'-'+x.adv) ? 'mate' : 'estim');
   if (x.sit === 'rc') return E(E_RC[x.pos][x.adv],'estim');
   if (x.sit === 'multi') return E(E_MULTI[x.pos][x.adv],'estim');
@@ -176,7 +178,7 @@ function poids(m, x, tot = 100) {
 const CACHE = new Map();
 /* Action de chaque groupe de mains : 0 passer, 1 payer (ou parole), 2 relancer ; q = qualité 1 à 5. */
 function strategie(x) {
-  const id = [x.pos,x.sit,x.adv,x.tapis,x.deja,x.strict].join();
+  const id = [x.pos,x.sit,x.adv,x.tapis,x.deja,x.strict,gratis(x)].join();
   if (CACHE.has(id)) return CACHE.get(id);
   const t = cibles(x), A = new Uint8Array(M.length), Q = new Uint8Array(M.length), C = new Float32Array(M.length), fini = x.sit === 'tb' && x.deja;
   const lot = fini ? M.filter(m => ordreOuv(m,x.pos) <= t.base) : M, ord = lot.map(m => [poids(m,x,t.tot), m]).sort((a,b) => a[0]-b[0]);
@@ -190,20 +192,22 @@ function strategie(x) {
   const s = {A, Q, C, t, lim, pr:jr*100/TOTAL, pp:jp*100/TOTAL};
   if (CACHE.size > 60) CACHE.clear(); CACHE.set(id, s); return s;
 }
-/* Montant de la relance « au pot », en grosses blindes. */
+/* Montants, en grosses blindes. x.sbr : petite blinde (0,5 par défaut) ; x.np : nombre de payeurs simples ;
+   x.mise : mise totale de l'adversaire si elle est connue, sinon relance au pot ; x.reel : tapis exact s'il est connu. */
 function mise(x) {
-  const post = x.pos === 'SB' ? .5 : x.pos === 'BB' ? 1 : 0;
-  let pot = 1.5, a = 1, deja = post;
-  if (x.sit === 'limp') pot = 2.5;
+  const sb = x.sbr == null ? .5 : x.sbr, b = p => p === 'SB' ? sb : p === 'BB' ? 1 : 0, B = sb+1, tapis = x.reel || x.tapis;
+  let pot = B, a = 1, deja = b(x.pos), min = 0, max = 0;
+  const lire = () => { a = x.mise && x.mise >= min-1e-9 && x.mise <= max*1.15 ? x.mise : max; };
+  if (x.sit === 'limp') pot = B + (x.np || 1);
   if (x.sit === 'raise' || x.sit === 'bb' || x.sit === 'rc' || x.sit === 'multi') {
-    a = x.adv === 'SB' ? 3 : 3.5; pot = 1.5 + a - (x.adv === 'SB' ? .5 : 0); if (x.sit === 'rc') pot += a; if (x.sit === 'multi') pot += 2*a;
+    min = 2; max = 1 + B + 1 - b(x.adv); lire(); pot = B + a - b(x.adv) + (x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
   }
   if (x.sit === 'tb') {
-    const b = p => p === 'SB' ? .5 : p === 'BB' ? 1 : 0, o = x.deja ? x.pos : 'UTG', o1 = o === 'SB' ? 3 : 3.5;
-    const p1 = 1.5 + o1 - b(o); a = o1 + p1 + o1 - b(x.adv); pot = p1 + a - b(x.adv); deja = x.deja ? o1 : post;
+    const o = x.deja ? x.pos : lieux(x.tb)[0], o1 = 1 + B + 1 - b(o), p1 = B + o1 - b(o);
+    min = 2*o1-1; max = o1 + p1 + o1 - b(x.adv); lire(); pot = p1 + a - b(x.adv); if (x.deja) deja = o1;
   }
-  const payer = a - deja, rel = a + pot + payer;
-  return {payer, rel, pot};
+  const payer = Math.max(0, Math.min(a,tapis) - deja), rel = Math.min(a + pot + a - deja, tapis);
+  return {payer, rel, pot, a, min, max, deja, tapis, tout: rel >= tapis-1e-9, suit: a >= tapis};
 }
 
 /* ---------- Analyse d'une main ---------- */
