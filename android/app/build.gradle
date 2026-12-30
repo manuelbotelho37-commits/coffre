@@ -112,6 +112,16 @@ android {
             buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/motscroises/"'
             buildConfigField "boolean", "BUNDLED", 'true'
         }
+        // OMAHA-DEBUT
+        omaha {
+            dimension "appli"
+            buildConfigField "String", "APK_NAME", '"Omaha"'
+            applicationId "fr.manu.omaha"
+            resValue "string", "app_name", "Omaha"
+            buildConfigField "String", "START_URL", '"https://manuelbotelho37-commits.github.io/coffre/omaha/"'
+            buildConfigField "boolean", "BUNDLED", 'true'
+        }
+        // OMAHA-FIN
         gotomail {
             dimension "appli"
             buildConfigField "String", "APK_NAME", '"GoToMail"'
@@ -137,6 +147,9 @@ android {
         fusion { assets.srcDirs = ["$buildDir/www-fusion"] }
         paris { assets.srcDirs = ["$buildDir/www-paris"] }
         mots { assets.srcDirs = ["$buildDir/www-mots"] }
+        // OMAHA-DEBUT
+        omaha { assets.srcDirs = ["$buildDir/www-omaha"] }
+        // OMAHA-FIN
         vente { assets.srcDirs = ["$buildDir/www-vente"] }
         coffre { assets.srcDirs = ["$buildDir/www-coffre"] }
         depenses { assets.srcDirs = ["$buildDir/www-depenses"] }
@@ -250,3 +263,11 @@ tasks.register('copyWwwGotomail', Copy) {
     from(cdnLibs) { into 'cdn' }
 }
 preBuild.dependsOn 'copyWwwGotomail', 'copyWwwCourses', 'copyWwwFusion', 'copyWwwParis', 'copyWwwMots', 'copyWwwVente', 'copyWwwCoffre', 'copyWwwDepenses', 'copyWwwClasseur', 'copyWwwQuotidien', 'copyWwwPlu'
+// OMAHA-DEBUT
+// Copie l'appli Omaha (dossier omaha/ du dépôt) dans l'appli, sous assets/www/.
+tasks.register('copyWwwOmaha', Copy) {
+    from(rootProject.file('../omaha')) { exclude 'sw.js' }
+    into "$buildDir/www-omaha/www"
+}
+preBuild.dependsOn 'copyWwwOmaha'
+// OMAHA-FIN

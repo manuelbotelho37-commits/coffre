@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Omaha</title>
+<meta name="claude:search" content="Application en français pour étudier les mains de départ au poker Pot Limit Omaha à 4 cartes en cash game à 6 joueurs. On choisit sa position, la situation, le tapis et ses quatre cartes, et elle répond passer, payer ou relancer avec les raisons. Comprend un tableau coloré par famille, le classement des 270 725 mains et un entraînement. Style sombre, noir et or, avec de vraies cartes.">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Thème or de Manu : noir #0c0c0e, or #d4a94e, crème #f3ead6 ; Cormorant Garamond pour les titres, Source Sans 3 pour le texte.
+   Image : la table à six places avec les quatre cartes au centre. Le verdict vient juste dessous. */
+:root{color-scheme:dark;--bg:#0c0c0e;--card:#17171a;--soft:#1f1e1c;--line:#33302a;--ink:#f3ead6;--mut:#b3a98f;--gold:#d4a94e;--gold2:#e2c275;--gdim:#8f7331;
+--grad:linear-gradient(135deg,#f7e3a1 0%,#d4a94e 45%,#a87b2c 72%,#ecd08a 100%);--q1:#1c7a44;--q2:#7fc46a;--q3:#ecca3a;--q4:#ea8a2f;--q5:#c23b30;--t:"Cormorant Garamond","DejaVu Serif",Georgia,serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);scroll-padding:72px 0 90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:var(--t);font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:29px;color:var(--gold2);margin:26px 0 6px}h3{font-size:22px;margin:0 0 8px;color:var(--gold2)}
+p{margin:0 0 10px}[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+.w{max-width:1160px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-left,0px))}
+header{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--gdim);padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px}
+header .w{display:flex;align-items:center;gap:12px}
+header img{width:40px;height:40px;border-radius:10px;display:block}
+h1{font-size:30px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#etat{margin-left:auto;color:var(--mut);font-size:14px;text-align:right;line-height:1.25}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--gdim);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav a{flex:1;max-width:170px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600}
+nav a[aria-current]{color:var(--gold2)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sub{color:var(--mut)}.pt{font-size:14.5px;color:var(--mut)}
+
+/* cartes */
+.k{--k:46px;width:var(--k);height:calc(var(--k)*1.4);border-radius:calc(var(--k)*.13);background:#fff;color:#111;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;flex:none;box-shadow:0 2px 6px #000a;font-family:"Source Sans 3",system-ui,sans-serif;font-weight:700;letter-spacing:-.04em}
+.k b{font-size:calc(var(--k)*.56)}.k i{font-style:normal;font-size:calc(var(--k)*.56);margin-top:calc(var(--k)*.04);font-family:"DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols2",sans-serif;font-variant-emoji:text}
+.k.r{color:#cf1f1f}.k.v{background:#ffffff14;border:2px dashed var(--gold);color:var(--gold2);box-shadow:none}
+.main{display:flex;gap:4px;flex:none}
+
+/* table de jeu */
+#dec{display:grid;gap:22px 28px}
+.table{position:relative;height:clamp(290px,74vw,390px);margin:12px 0 4px}
+.table svg{position:absolute;inset:0;width:100%;height:100%}
+.siege{position:absolute;transform:translate(-50%,-50%);width:66px;height:52px;border-radius:26px;background:#26241f;border:2px solid #55503f;font-weight:700;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.siege small{font-size:13px;font-weight:600;color:var(--mut)}
+.siege.toi{background:var(--grad);color:#17140c;border-color:#f7e3a1}.siege.toi small{color:#3b2c08}
+.siege.adv{background:#6d231d;border-color:#e07a70}.siege.adv small{color:#ffd9d4}
+#mes{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+#mes .k{--k:clamp(42px,11.5vw,60px)}#mes>span:last-child{font-weight:600;color:#e9dfc2;font-size:15px}
+.verdict{border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.verdict strong{font:700 38px/1 var(--t)}.verdict .m{text-align:right;font-weight:700;font-size:20px;line-height:1.15}.verdict .m small{display:block;font-size:14px;font-weight:600}
+.verdict p{grid-column:1/-1;margin:6px 0 0;font-weight:600;line-height:1.35}
+.c1{background:var(--q1);color:#fff}.c2{background:var(--q2);color:#0e2108}.c3{background:var(--q3);color:#2a2000}.c4{background:var(--q4);color:#2a1300}.c5{background:var(--q5);color:#fff}.c0{background:#2b2924;color:var(--mut)}
+.ch{margin-top:14px}.ch>span,label.l{display:block;font-size:15px;color:var(--gold2);font-weight:600;margin-bottom:6px}
+select,input[type=text],input[type=search]{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--gdim);background:var(--card);padding:10px 12px;font-size:17px}
+select{appearance:none;padding-right:36px;background-image:linear-gradient(45deg,#0000 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,#0000 50%);background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat}
+select option{background:#17171a}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;min-height:42px;border-radius:9px;font-weight:600;font-size:16px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--gold);color:#17140c}.seg button:disabled{opacity:.3}
+.btn{min-height:48px;border-radius:12px;padding:10px 16px;background:var(--card);border:1px solid var(--gdim);font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.btn.or{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#17140c;border:0;font-weight:700}
+.rg{display:flex;flex-wrap:wrap;gap:8px}.rg .btn{flex:1 1 auto}
+.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.six button{border-radius:10px;padding:8px 2px;text-align:center;font-weight:700;font-size:15px;line-height:1.2;min-height:52px}.six small{display:block;font-weight:600;font-size:13px}.six .moi{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold2)}
+ul.pl{list-style:none;margin:0;padding:0}ul.pl li{padding:5px 0 5px 28px;position:relative}ul.pl li::before{position:absolute;left:2px;font-weight:700;content:"+";color:var(--q2);font-size:22px;line-height:1.15}
+ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";color:var(--q3)}
+.bloc{padding:18px 0;border-top:1px solid var(--line)}
+.jau{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline;margin-bottom:12px}.jau b{font-weight:700}.jau span{text-align:right}.jau i{grid-column:1/-1;height:9px;border-radius:5px;background:#2b2924;overflow:hidden}.jau i::before{content:"";display:block;height:100%;width:var(--p);background:var(--grad)}.jau small{grid-column:1/-1;font-size:14.5px;color:var(--mut)}
+
+/* sélecteur */
+#voile{position:fixed;inset:0;background:#000b;z-index:20}
+#pick{position:fixed;left:0;right:0;bottom:0;z-index:21;margin:0 auto;max-width:860px;max-height:94%;overflow:auto;background:var(--card);border-top:2px solid var(--gold);border-radius:20px 20px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+.pt4{display:flex;align-items:center;gap:8px;margin-bottom:12px}.pt4 .main{gap:6px}.pt4 .k{--k:44px}.pt4 .btn{margin-left:auto}
+.g52{display:grid;gap:10px}.g52 div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.g52 button{border-radius:7px;display:block}.g52 .k{width:100%;height:46px;flex-direction:row;gap:2px}.g52 .k b,.g52 .k i{font-size:21px;margin:0}.g52 button.on{opacity:.22}
+
+/* tableau */
+.tot{display:grid;gap:7px;margin:12px 0}.tot button{display:grid;grid-template-columns:52px 1fr 62px;gap:10px;align-items:center;min-height:44px;text-align:left;font-weight:700}.tot i{height:20px;border-radius:6px;background:#26241f;overflow:hidden}.tot i::before{content:"";display:block;width:var(--p);height:100%;background:#6f5a28}.tot .on{color:var(--gold2)}.tot .on i::before{background:var(--grad)}.tot span:last-child{text-align:right}
+.leg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.leg span{padding:4px 10px;border-radius:8px;font-weight:600;font-size:14.5px}
+.tab{display:grid;gap:0}.tab h2{margin:26px 0 2px}.tab h2+p{margin:0 0 10px;color:var(--mut)}.posd{max-width:520px}.posd select{min-height:56px;font-size:19px;font-weight:700;border:2px solid var(--gold);background-position:calc(100% - 20px) 25px,calc(100% - 14px) 25px}.lig{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 0;border-top:1px solid var(--line);align-items:center}
+.lig .k{--k:30px}.lig h3{margin:0;color:var(--ink);font-size:22px}.lig .cs{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.cs button,.cs span{border-radius:9px;min-height:50px;padding:5px 3px;font-weight:700;font-size:18px;line-height:1.1;text-align:center}.cs small{display:block;font-size:13px;font-weight:600;margin-top:3px}
+
+/* liste */
+.fil{display:grid;gap:10px;margin:12px 0}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15.5px}.chips button[aria-pressed=true]{background:var(--gold);color:#17140c;border-color:var(--gold)}
+.lst{display:grid;gap:0}.lst>button{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);text-align:left;width:100%}
+.lst .k{--k:36px}.lst .in{flex:1;line-height:1.25}.lst .in b{display:block}.lst .in small{color:var(--mut);font-size:14px}.pas{border-radius:9px;padding:6px 10px;font-weight:700;font-size:15px;flex:none;width:84px;text-align:center}
+
+/* entraînement */
+.quiz{text-align:center}.quiz .main{justify-content:center;margin:14px 0}.quiz .k{--k:clamp(60px,17vw,84px)}.quiz .q{font:700 27px/1.15 var(--t)}
+.rep{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:14px 0}.rep .btn{min-height:60px;font-size:19px}
+.st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.st3 b{display:block;font:700 34px/1 var(--t);color:var(--gold2)}.st3 div{font-size:15px;line-height:1.25}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+.guide{max-width:70ch}.guide li{margin-bottom:6px}.guide ul{padding-left:20px;margin:0 0 10px}code{overflow-wrap:anywhere;background:var(--soft);border-radius:8px;padding:8px 10px;display:block;font-size:14px;user-select:all}
+.sw{display:flex;align-items:center;gap:12px;min-height:48px;text-align:left;width:100%;font-weight:600}.sw i{flex:none;width:50px;height:30px;border-radius:15px;background:#3a372f;position:relative}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}.sw[aria-checked=true] i{background:var(--gold)}.sw[aria-checked=true] i::after{left:23px}.sw small{display:block;font-weight:400;color:var(--mut);font-size:14.5px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gold2);color:#17140c;font-weight:700;border-radius:12px;padding:10px 18px;z-index:30;width:max-content;max-width:90vw;text-align:center}
+#charge{padding:60px 0;text-align:center}
+@media(min-width:640px){.g52 div{grid-template-columns:repeat(13,minmax(0,1fr));gap:5px}.g52 .k{height:58px;flex-direction:column;gap:0}.lig{grid-template-columns:minmax(0,1fr) auto minmax(0,1.5fr)}.lig .cs{grid-column:auto}.fil{grid-template-columns:1fr 1fr}.fil .chips{grid-column:1/-1}.lst .k{--k:42px}}
+@media(min-width:700px){#dec{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.table{height:clamp(300px,44vw,400px)}#mes .k{--k:clamp(38px,6vw,58px)}.siege{width:62px}#gau{position:sticky;top:64px}#dro{padding-top:14px}}
+@media(max-width:380px){.lst .k{--k:31px}.lst>button{gap:8px}.pas{width:74px;padding:6px 4px}}
+</style>
+</head>
+<body>
+<header><div class="w"><img src="icon-192.png" alt="" id="logo"><h1>Omaha</h1><div id="etat"></div></div></header>
+<main class="w">
+<div id="charge" role="status">Chargement des 270 725 mains…</div>
+
+<section id="decision" hidden>
+  <div id="dec">
+    <div id="gau">
+      <div class="table" id="table"></div>
+      <div id="verdict" aria-live="polite"></div>
+      <div id="regl"></div>
+    </div>
+    <div id="dro"></div>
+  </div>
+</section>
+
+<section id="tableau" hidden>
+  <h2>Les meilleures mains à jouer</h2>
+  <div class="ch posd" style="margin-top:8px"><label class="l" for="p1">Ta position</label><select id="p1" data-posd></select></div>
+  <p class="sub" id="tabs" style="margin-top:10px"></p>
+  <div class="note" id="tabn"></div>
+  <div class="leg"><span class="c1">85 à 100 %</span><span class="c2">55 à 84 %</span><span class="c3">25 à 54 %</span><span class="c4">8 à 24 %</span><span class="c5">0 à 7 %</span></div>
+  <p class="pt">Chaque case donne la part de ces mains que tu joues. Ce n’est pas ta chance de gagner le coup. Touche une case pour voir les mains.</p>
+  <div class="tab" id="tab"></div>
+  <h2>Part des mains jouées à chaque place</h2><div id="tot"></div>
+</section>
+
+<section id="mains" hidden>
+  <h2>Toutes les mains, de la meilleure à la moins bonne</h2><p class="sub" id="mainsc"></p>
+  <div class="ch posd"><label class="l" for="p2">Ta position</label><select id="p2" data-posd></select></div>
+  <div class="fil">
+    <div><label class="l" for="cherche">Chercher des valeurs</label><input type="search" id="cherche" placeholder="Exemple : A R D V ou 10 9 8" autocomplete="off"></div>
+    <div><label class="l" for="fam">Famille</label><select id="fam"></select></div>
+    <div class="chips" id="fs"></div><div class="chips" id="fa"></div>
+  </div>
+  <p id="nb" class="sub"></p><div class="lst" id="liste"></div><button class="btn" id="plus" style="width:100%;margin-top:12px">Afficher plus de mains</button>
+</section>
+
+<section id="entrainement" hidden><div id="quiz"></div></section>
+<section id="guide" hidden><div class="guide" id="guidec"></div></section>
+</main>
+<nav aria-label="Écrans">
+<a href="#decision"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M14 7.5l4.6 1.2a1.6 1.6 0 0 1 1.1 2L17.5 19"/></svg>Ma main</a>
+<a href="#tableau"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/></svg>Par position</a>
+<a href="#mains"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Mains</a>
+<a href="#entrainement"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/></svg>S’entraîner</a>
+<a href="#guide"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.6-5-2-8-1.6v14C7 18 10 18.4 12 20c2-1.6 5-2 8-1.6v-14C17 4 14 4.4 12 6zM12 6v14"/></svg>Guide</a>
+</nav>
+<div id="voile" hidden></div><div id="pick" role="dialog" aria-label="Choisir mes quatre cartes" hidden></div><div id="toast" role="status" hidden></div>
+<script src="moteur.js"></script>
+<script src="appli.js"></script>
+</body>
+</html>

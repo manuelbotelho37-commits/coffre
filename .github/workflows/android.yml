@@ -1,4 +1,4 @@
-name: Applis Android (Go to Mail, Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU, Mots croisés)
+name: Applis Android (Go to Mail, Coffre, Dépenses, Vente, Poker, Classeur, Quotidien, Métro Dodo, Caddie, Fusion 2248, Paris, Dossiers PLU, Mots croisés, Omaha)
 
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
       - 'paris/**'
       - 'motscroises/**'
       - 'gotomail/**'
+      - 'omaha/**'
       - 'index.html'
       - 'pdfjs/**'
       - 'fonts/**'
@@ -113,7 +114,7 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Build APKs
-        run: gradle assembleCoffreRelease assembleDepensesRelease assembleVenteRelease assemblePokerRelease assembleClasseurRelease assembleQuotidienRelease assembleMetrodoRelease assembleCoursesRelease assembleFusionRelease assembleParisRelease assembleMotsRelease assemblePluRelease assembleGotomailRelease
+        run: gradle assembleCoffreRelease assembleDepensesRelease assembleVenteRelease assemblePokerRelease assembleClasseurRelease assembleQuotidienRelease assembleMetrodoRelease assembleCoursesRelease assembleFusionRelease assembleParisRelease assembleMotsRelease assemblePluRelease assembleGotomailRelease assembleOmahaRelease
 
       - name: Sécurité - même clé et même nom que les applis déjà publiées
         working-directory: .
@@ -145,6 +146,8 @@ jobs:
           fp() { for x in "$@"; do (cd "$x" 2>/dev/null && find . -type f ! -path './.git/*' -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) || sha256sum "$x"; done; }
           # Partie commune à toutes les applis : le code Android, sans les dossiers propres à chaque appli.
           # (seulement les fichiers suivis par git : rien de ce que le build fabrique)
+          # Les lignes d'Omaha (entre OMAHA-DEBUT et OMAHA-FIN) ne comptent pas : l'ajouter ne change rien aux autres applis.
+          sed -i '/OMAHA-DEBUT/,/OMAHA-FIN/d' android/app/build.gradle
           commun=$({ git ls-files -z android ':!android/app/src'; git ls-files -z android/app/src/main; } | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
           gh release view applis-android >/dev/null 2>&1 || gh release create applis-android --title "Applis Android" --notes "Les vraies applis de Manu, avec leurs données rangées dans l'appli."
           rm -f empreintes-old.txt
@@ -178,6 +181,7 @@ jobs:
           mots|MotsCroises|motscroises
           plu|PLU|plu-src
           gotomail|GoToMail|gotomail
+          omaha|Omaha|omaha
           LISTE
           if [ -n "$a_envoyer" ]; then
             gh release upload applis-android $a_envoyer --clobber
@@ -194,4 +198,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Coffre-verif
-          path: android/app/build/outputs/apk/coffre/release/app-coffre-release.apk
+          path: |
+            android/app/build/outputs/apk/coffre/release/app-coffre-release.apk
+            android/app/build/outputs/apk/omaha/release/app-omaha-release.apk

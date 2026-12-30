@@ -1,0 +1,266 @@
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const fr = (n,d=1) => Number(n).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d}), pc = (n,d=1) => fr(n,d)+' %';
+const QN = ['','Excellente main','Bonne main','Jouable selon la situation','Marginale','À éviter'];
+const CLEF = 'omaha.etat';
+const NEUF = () => ({v:1, t:0, pos:'CO', sit:'open', adv:null, tapis:100, deja:true, strict:false, main:[48,44,41,37], fav:[], hist:[], fs:'', fa:'', fam:'', quiz:{n:0,ok:0,trop:0,manque:0,pos:{}}, qm:'open'});
+const ENS = {pos:POS, sit:Object.keys(SIT), tapis:[50,100,150,200,300]};
+/* Ne garde que des valeurs connues : une sauvegarde abîmée ne doit jamais bloquer l'appli. */
+function propre(o) {
+  const n = NEUF(); if (!o || typeof o !== 'object') return n;
+  for (const k in ENS) if (ENS[k].includes(o[k])) n[k] = o[k];
+  if (POS.includes(o.adv)) n.adv = o.adv; n.deja = o.deja !== false; n.strict = o.strict === true; n.t = +o.t || 0;
+  const main = m => Array.isArray(m) && m.length <= 4 && m.every(c => Number.isInteger(c) && c >= 0 && c < 52) && new Set(m).size === m.length;
+  if (main(o.main)) n.main = [...o.main];
+  for (const k of ['fav','hist']) if (Array.isArray(o[k])) n[k] = o[k].filter(m => main(m) && m.length === 4).slice(0,k === 'fav' ? 500 : 12);
+  if (o.quiz) { for (const k of ['n','ok','trop','manque']) n.quiz[k] = Math.max(0, o.quiz[k]|0); for (const p of POS) { const a = o.quiz.pos && o.quiz.pos[p]; if (Array.isArray(a)) n.quiz.pos[p] = [a[0]|0, a[1]|0, a[2]|0]; } }
+  if (o.qm === 'ici') n.qm = 'ici';
+  if (['','DS','SS','R','T'].includes(o.fs)) n.fs = o.fs; if (['','2','1','0','j'].includes(o.fa)) n.fa = o.fa; if (o.fam === 'FAV' || FN[o.fam]) n.fam = o.fam;
+  return n;
+}
+let E = NEUF(); try { E = propre(JSON.parse(localStorage.getItem(CLEF))); } catch {}
+let nuage = null, minut;
+function garder() {
+  E.t = Date.now(); try { localStorage.setItem(CLEF, JSON.stringify(E)); } catch {}
+  if (nuage) { clearTimeout(minut); minut = setTimeout(() => nuage.set({json:JSON.stringify(E)}).catch(() => {}), 1500); }
+}
+const dire = t => { const z = $('toast'); z.textContent = t; z.hidden = false; clearTimeout(dire.m); dire.m = setTimeout(() => z.hidden = true, 2600); };
+
+const carte = c => `<span class="k${cs(c) === 1 || cs(c) === 2 ? ' r' : ''}"><b>${RF[cv(c)]}</b><i>${CL[cs(c)]}\uFE0E</i></span>`;
+const main = h => `<span class="main" role="img" aria-label="${h.map(c => NOMS[cv(c)]+' de '+CN[cs(c)]).join(', ')}">${[...h].sort((a,b) => cv(b)-cv(a)||a-b).map(carte).join('')}</span>`;
+
+/* Situation courante, avec un adversaire toujours possible. */
+function ctx(sur = {}) {
+  const x = {pos:E.pos, sit:E.sit, adv:E.adv, tapis:E.tapis, deja:E.deja, strict:E.strict, ...sur};
+  if (x.sit === 'bb' && x.pos !== 'BB') x.sit = 'raise';
+  if (impossible(x)) return {...x, non:impossible(x)};
+  const a = adversaires(x); if (!a.includes(x.adv)) x.adv = a.length ? a[a.length-1] : null;
+  return x;
+}
+const verbe = (x,a) => a === 2 ? (x.sit === 'open' || x.sit === 'limp' ? 'Relancer' : 'Surrelancer') : a === 1 ? (x.pos === 'BB' && x.sit === 'limp' ? 'Parole' : x.sit === 'open' ? 'Compléter' : 'Payer') : 'Passer';
+const SRC = {guide:'Total du guide Upswing Poker (solveur)', total:'Total issu d’un solveur (SolvePoker)', estim:'Estimation stratégique, pas un calcul de solveur'};
+const resume = x => (x.sit === 'open' ? 'Personne n’est entré' : SIT[x.sit].c + (x.adv ? ' ('+x.adv+')' : '')) + ', ' + x.tapis + (x.tapis === 300 ? ' BB et plus' : ' BB');
+
+/* ---------- Ma main ---------- */
+const PL = {UTG:[14,31],HJ:[50,12],CO:[86,31],BTN:[86,72],SB:[50,90],BB:[14,72]};
+function table(x) {
+  $('table').innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="fe" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#1f5a3d"/><stop offset="1" stop-color="#0c2b1d"/></radialGradient><linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e3a1"/><stop offset=".45" stop-color="#d4a94e"/><stop offset=".72" stop-color="#8a6320"/><stop offset="1" stop-color="#ecd08a"/></linearGradient></defs><rect x="22" y="30" width="356" height="244" rx="120" fill="#000" opacity=".5"/><rect x="22" y="24" width="356" height="244" rx="120" fill="#1a140b" stroke="url(#or)" stroke-width="3"/><rect x="36" y="37" width="328" height="218" rx="106" fill="url(#fe)" stroke="#0008" stroke-width="2"/></svg>`
+  + POS.map(p => { const t = p === E.pos, a = !x.non && p === x.adv; return `<button class="siege${t ? ' toi' : a ? ' adv' : ''}" style="left:${PL[p][0]}%;top:${PL[p][1]}%" data-pos="${p}" aria-pressed="${t}" aria-label="${p}, ${POSN[p]}">${p}${t ? '<small>Toi</small>' : a ? '<small>Mise</small>' : ''}</button>`; }).join('')
+  + `<button id="mes" aria-label="Changer mes cartes">${E.main.length === 4 ? main(E.main) : '<span class="main">'+[0,1,2,3].map(i => E.main[i] != null ? carte(E.main[i]) : '<span class="k v"><b>+</b></span>').join('')+'</span>'}<span>Toucher pour changer</span></button>`;
+}
+function phrase(x, m, s, a) {
+  const c = s.C[m.i], n = fr(s.t.tot >= 100 ? s.t.rel : s.t.tot);
+  if (x.sit === 'tb' && x.deja && m.p > s.t.base) return 'Cette main ne devait pas être ouverte ici. Passe, et évite de la jouer au départ.';
+  if (x.sit === 'limp' && x.pos === 'BB') return a === 2 ? 'Assez forte pour faire payer les autres.' : 'Tu vois le flop gratuitement : ne passe jamais ici.';
+  const ou = x.pos === 'SB' || x.pos === 'BB' ? 'de' : 'de';
+  if (a) return `Classée dans les ${pc(Math.max(.1,c), c < 10 ? 1 : 0)} meilleures mains. Tu joues ici les ${n} % meilleures.`;
+  return `Il faut être dans les ${n} % meilleures mains. La tienne arrive à ${pc(c,0)}.`;
+}
+function decision() {
+  const x = ctx(); table(x); reglages(x);
+  const V = $('verdict'), D = $('dro');
+  if (x.non) { V.innerHTML = `<div class="verdict c0"><strong>Impossible</strong><p>${x.non}</p></div>`; D.innerHTML = ''; return; }
+  const s = strategie(x);
+  if (E.main.length < 4) { V.innerHTML = `<button class="verdict c0" style="width:100%;text-align:left" data-pick><strong>Tes cartes ?</strong><p>Choisis ${4-E.main.length === 1 ? 'encore une carte' : 'encore '+(4-E.main.length)+' cartes'}.</p></button>`; D.innerHTML = ''; return; }
+  const A = analyse(E.main), m = A.m, a = s.A[m.i], q = s.Q[m.i], z = mise(x);
+  const gratuit = x.sit === 'limp' && x.pos === 'BB' && a === 1;
+  const gros = z.rel >= x.tapis*.55;
+  const mt = a === 2 ? (gros ? `${fr(z.rel)} BB<small>au pot, presque tout le tapis</small>` : `${fr(z.rel)} BB<small>au total, taille du pot</small>`) : a === 1 && !gratuit ? `${fr(z.payer)} BB<small>à ajouter</small>` : '';
+  V.innerHTML = `<div class="verdict c${a ? q : Math.max(q,4)}"><strong>${verbe(x,a)}</strong><div class="m">${mt}</div><p>${gratuit ? '' : (a ? QN[q] : QN[Math.max(q,4)])+'. '}${phrase(x,m,s,a)}</p></div>`;
+  const f = FN[m.fam], g = x.pos !== 'BB' && GUIDE[x.pos][m.k], gi = {DS:0,SS:1,R:2}[m.su];
+  const six = POS.map(p => { const y = ctx({pos:p, sit:x.sit === 'bb' ? 'raise' : x.sit}); if (y.non) return `<button class="c0" data-pos="${p}"${p === x.pos ? ' aria-current="true"' : ''}>${p}<small>–</small></button>`; const t = strategie(y), b = t.A[m.i], k = t.Q[m.i]; return `<button class="c${b ? k : Math.max(k,4)}${p === x.pos ? ' moi' : ''}" data-pos="${p}">${p}<small>${{Relancer:'Relance',Surrelancer:'Relance',Payer:'Paie','Compléter':'Complète',Parole:'Parole',Passer:'Passe'}[verbe(y,b)]}</small></button>`; }).join('');
+  const niv = v => v >= .6 ? 'Très fort' : v >= .35 ? 'Bon' : v >= .15 ? 'Moyen' : 'Faible';
+  const fav = E.fav.some(h => cle(h) === cle(E.main));
+  D.innerHTML = `<h3 style="font-size:26px">${f.n}</h3><p class="sub">${SUITS[m.su]}${f.d ? '. '+f.d[0].toUpperCase()+f.d.slice(1) : ''}. Cette main existe sous ${m.n} formes équivalentes.${x.sit === 'open' && g && gi != null ? `<br>En ${x.pos}, le guide Upswing ouvre ${g[gi]} % des mains de ce type${m.fam === 'SP' || m.fam === 'PI' ? (m.k === 'AX' ? ' (autres mains avec un as)' : ' (autres mains sans as)') : ''}.` : ''}</p>
+  <div class="bloc"><h3>La même main à chaque place</h3><div class="six">${six}</div></div>
+  <div class="bloc"><h3>Points forts</h3><ul class="pl">${A.plus.map(t => `<li>${t}</li>`).join('')}</ul><h3 style="margin-top:14px">Points faibles</h3><ul class="pl mo">${A.moins.map(t => `<li>${t}</li>`).join('')}</ul><h3 style="margin-top:14px">Risques de domination</h3><ul class="pl do">${A.dom.map(t => `<li>${t}</li>`).join('')}</ul></div>
+  <div class="bloc"><h3>Potentiel</h3>
+   <div class="jau"><b>Quinte</b><span>${niv(A.pq)}</span><i style="--p:${Math.round(100*Math.min(1,A.pq))}%"></i><small>Quinte directe possible sur ${A.q.n} des 286 flops de trois valeurs différentes, maximale sur ${A.q.m}.</small></div>
+   <div class="jau"><b>Couleur maximale</b><span>${A.max === 2 ? 'Très fort' : A.max ? (m.su === 'T' ? 'Moyen' : 'Bon') : A.coul ? 'Couleur battable' : 'Aucun'}</span><i style="--p:${A.max === 2 ? 100 : A.max ? (m.su === 'T' ? 45 : 65) : A.coul ? 20*A.coul : 0}%"></i><small>${A.max ? 'Tu tiens l’as d’une couleur assortie : personne ne peut avoir mieux que ta couleur, sauf quinte flush.' : A.coul ? 'Tu n’as pas l’as de ta couleur assortie.' : 'Tu n’as pas deux cartes de la même couleur.'}</small></div></div>
+  <div class="bloc"><h3>Chance de gagner à tapis avant le flop</h3>
+   <div class="jau"><b>Contre une main au hasard</b><span>${pc(m.e1)}</span><i style="--p:${m.e1}%"></i></div>
+   <div class="jau"><b>Contre trois bonnes mains</b><span>${pc(m.e3)}</span><i style="--p:${m.e3}%"></i><small>Avec quatre joueurs, la moyenne serait de 25 %.</small></div>
+   <p class="pt">Simulation de 60 000 coups par main, faite pour cette appli. À ne pas confondre avec le pourcentage de mains à jouer.</p></div>
+  <div class="rg"><button class="btn" data-fav>${fav ? 'Retirer de mes mains' : 'Garder cette main'}</button><button class="btn" data-fam="${m.fam}">Voir la famille</button></div>
+  <p class="pt" style="margin-top:12px">${SRC[s.t.src]}. Le choix exact des mains à l’intérieur d’une famille est toujours une estimation.</p>`;
+}
+function reglages(x) {
+  const a = x.non ? [] : adversaires(x);
+  $('regl').innerHTML = `<div class="ch"><label class="l" for="sit">Que s’est-il passé avant toi ?</label><select id="sit">${Object.entries(SIT).map(([k,v]) => `<option value="${k}"${k === E.sit ? ' selected' : ''}>${v.n}</option>`).join('')}</select></div>`
+  + (E.sit === 'tb' ? `<div class="ch"><span>Avais-tu relancé en premier ?</span><div class="seg"><button data-deja="1" aria-pressed="${E.deja}">Oui</button><button data-deja="0" aria-pressed="${!E.deja}">Non</button></div></div>` : '')
+  + (a.length ? `<div class="ch"><span>${x.sit === 'tb' ? 'Qui a surrelancé ?' : 'Qui a relancé ?'}</span><div class="seg">${a.map(p => `<button data-adv="${p}" aria-pressed="${p === x.adv}">${p}</button>`).join('')}</div></div>` : '')
+  + `<div class="ch"><span>Tapis en jeu, en grosses blindes (BB)</span><div class="seg">${ENS.tapis.map(t => `<button data-tapis="${t}" aria-pressed="${t === E.tapis}">${t === 300 ? '300+' : t}</button>`).join('')}</div></div>
+  <div class="ch"><button class="sw" role="switch" data-strict aria-checked="${E.strict}"><i></i><span>Sélection stricte<small>Joue 20 % de mains en moins que la référence.</small></span></button></div>
+  <div class="ch rg"><button class="btn or" data-pick>Choisir mes cartes</button><button class="btn" data-hasard>Au hasard</button></div>`
+  + (E.hist.length > 1 ? `<div class="ch"><span>Dernières mains</span><div class="chips">${E.hist.slice(1,5).map((h,i) => `<button data-hist="${i+1}" style="padding:4px 6px;border-radius:10px"><span class="main" style="gap:2px">${main(h).replace(/class="k/g,'style="--k:23px" class="k')}</span></button>`).join('')}</div></div>` : '');
+}
+function pose(h) { E.main = h; if (h.length === 4) { const k = cle(h); E.hist = [[...h], ...E.hist.filter(o => cle(o) !== k)].slice(0,12); } garder(); }
+
+/* ---------- Choix des cartes ---------- */
+let avant = null;
+function ouvrir() { avant = document.activeElement; if (E.main.length === 4) prov = []; else prov = [...E.main]; $('voile').hidden = $('pick').hidden = false; choix(); $('pick').querySelector('.g52 button').focus({preventScroll:true}); }
+let prov = [];
+function choix() {
+  $('pick').innerHTML = `<div class="pt4"><span class="main">${[0,1,2,3].map(i => prov[i] != null ? carte(prov[i]) : '<span class="k v"><b></b></span>').join('')}</span><button class="btn" data-fermer>Fermer</button></div><div class="g52">${[0,1,2,3].map(s => `<div>${[12,11,10,9,8,7,6,5,4,3,2,1,0].map(v => { const c = v*4+s, on = prov.includes(c); return `<button data-c="${c}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${NOMS[v]} de ${CN[s]}">${carte(c)}</button>`; }).join('')}</div>`).join('')}</div>`;
+}
+function fermer() { $('voile').hidden = $('pick').hidden = true; if (avant && avant.isConnected) avant.focus({preventScroll:true}); }
+
+/* ---------- Tableau ---------- */
+const couleur = v => v >= 84.5 ? 1 : v >= 54.5 ? 2 : v >= 24.5 ? 3 : v >= 7.5 ? 4 : 5;
+const dedans = (m,id) => id === 'DP' ? m.dp : m.fam === id;
+function segpos() { document.querySelectorAll('[data-posd]').forEach(z => z.innerHTML = POS.map(p => `<option value="${p}"${p === E.pos ? ' selected' : ''}>${POSN[p][0].toUpperCase()+POSN[p].slice(1)} (${p})</option>`).join('')); }
+function tableau() {
+  const x = ctx(); $('tabs').textContent = 'Situation : '+resume(x)[0].toLowerCase()+resume(x).slice(1)+'. Elle se change dans « Ma main ».';
+  $('tot').innerHTML = ''; $('tab').innerHTML = '';
+  if (x.non) { $('tabn').textContent = x.non+' '; return; }
+  $('tot').innerHTML = '<div class="tot">'+POS.map(p => { const y = ctx({pos:p, sit:x.sit === 'bb' ? 'raise' : x.sit}); if (y.non) return ''; const s = strategie(y), v = y.sit === 'limp' && p === 'BB' ? s.pr : s.pr+s.pp; return `<button data-pos="${p}" class="${p === x.pos ? 'on' : ''}"><span>${p}</span><i style="--p:${v}%"></i><span>${pc(v)}</span></button>`; }).join('')+'</div>';
+  const s = strategie(x), off = x.sit === 'open' && x.tapis === 100 && !x.strict;
+  const paye = s.pp && !(x.sit === 'limp' && x.pos === 'BB');
+  $('tabn').innerHTML = `Sur 100 mains reçues, tu relances environ <b>${fr(s.pr)}</b> fois${paye ? ` et tu ${x.sit === 'open' ? 'complètes' : 'paies'} <b>${fr(s.pp)}</b> fois` : ''}${x.sit === 'limp' && x.pos === 'BB' ? '. Le reste du temps, tu vois le flop gratuitement' : ''}. <span class="sub">${SRC[s.t.src]}.${off && x.pos === 'SB' ? ' Les cases donnent les relances du guide. Des mains très fortes, comme les as à deux couleurs, y sont parfois seulement complétées : ne les passe jamais.' : ''}${off ? '' : ' Les cases sont estimées.'}</span>`;
+  const par = {}; for (const f of FAM) par[f.id] = {DS:[0,0],SS:[0,0],R:[0,0],T:[0,0],n:0,j:0};
+  const relSeul = x.sit === 'limp' && x.pos === 'BB' || off && x.pos === 'SB';
+  const ajoute = (f,m) => { const o = par[f], j = relSeul ? s.A[m.i] === 2 : s.A[m.i] > 0; o[m.su][0] += m.n; o.n += m.n; if (j) { o[m.su][1] += m.n; o.j += m.n; } };
+  for (const m of M) { ajoute(m.fam,m); if (m.dp) ajoute('DP',m); }
+  const val = (f,u,i) => { const g = off && i < 3 && GUIDE[x.pos][f.id], o = par[f.id][u]; return g ? g[i] : o[0] ? 100*o[1]/o[0] : null; };
+  const part = f => ['DS','SS','R','T'].reduce((t,u,i) => t + (val(f,u,i)||0)*par[f.id][u][0], 0)/par[f.id].n;
+  const ligne = f => { const o = par[f.id], g = off && GUIDE[x.pos][f.id];
+    return `<div class="lig"><div><h3>${f.n}</h3><span class="pt">${f.d ? f.d+'. ' : ''}${pc(o.n*100/TOTAL)} des mains reçues${g ? '' : off ? ', estimé' : ''}</span></div>${main(f.ex.split(' ').map(lire))}<div class="cs">${['DS','SS','R','T'].map((u,i) => { const v = val(f,u,i); return v == null ? `<span class="c0">–<small>${SUITC[u]}</small></span>` : `<button class="c${couleur(v)}" data-fam="${f.id}" data-su="${u}">${v > 0 && v < .5 ? '<1' : fr(v,0)} %<small>${SUITC[u]}</small></button>`; }).join('')}</div></div>`; };
+  const L = FAM.map(f => [part(f), f]).sort((p,q) => (q[1].id !== 'PI') - (p[1].id !== 'PI') || q[0]-p[0]);
+  const groupe = (t,d,l) => l.length ? `<h2>${t}</h2><p>${d}</p>${l.map(z => ligne(z[1])).join('')}` : '';
+  $('tab').innerHTML = groupe('À jouer le plus souvent','Tes meilleures familles à cette place.',L.filter(z => z[0] >= 55))
+    + groupe('À jouer avec les bonnes couleurs','Regarde la case : tout dépend de tes couleurs assorties.',L.filter(z => z[0] < 55 && z[0] >= 12))
+    + groupe('À passer le plus souvent','C’est ici que se cachent les mains jouées en trop.',L.filter(z => z[0] < 12));
+}
+
+/* ---------- Liste ---------- */
+let montre = 40, texte = '';
+$('fam').innerHTML = '<option value="">Toutes les familles</option><option value="FAV">Mes mains gardées</option>'+FAM.map(f => `<option value="${f.id}">${f.n}</option>`).join('');
+function valeurs(t) { const o = []; for (const k of t.toUpperCase().replace(/10/g,'T').replace(/[♠♥♦♣]/g,'').match(/[2-9TJQKAVDR]/g) || []) o.push(RG.indexOf({V:'J',D:'Q',R:'K'}[k] || k)); return o.slice(0,4); }
+function liste() {
+  const x = ctx(); $('mainsc').textContent = x.pos+'. '+resume(x)+'.'; $('fam').value = E.fam;
+  const ch = (id,a,v,k) => $(id).innerHTML = a.map(([c,n]) => `<button data-${k}="${c}" aria-pressed="${v === c}">${n}</button>`).join('');
+  ch('fs',[['','Toutes couleurs'],['DS','Deux couleurs'],['SS','Une couleur'],['R','Aucune'],['T','3 ou 4 pareilles']],E.fs,'fs');
+  ch('fa',[['','Toutes les décisions'],['j','À jouer'],['2','Relancer'],['1','Payer'],['0','Passer']],E.fa,'fa');
+  if (x.non) { $('nb').textContent = x.non; $('liste').innerHTML = ''; $('plus').hidden = true; return; }
+  const s = strategie(x), v = valeurs(texte), fav = new Set(E.fav.map(canon));
+  let L = M.filter(m => (!E.fam || (E.fam === 'FAV' ? fav.has(cle(m.h)) : dedans(m,E.fam))) && (!E.fs || m.su === E.fs) && (!E.fa || (E.fa === 'j' ? s.A[m.i] > 0 : s.A[m.i] === +E.fa)) && (() => { const r = [...m.r]; return v.every(q => { const i = r.indexOf(q); if (i < 0) return false; r.splice(i,1); return true; }); })());
+  L.sort((a,b) => s.C[a.i]-s.C[b.i] || a.i-b.i); const n = L.reduce((t,m) => t+m.n, 0);
+  $('nb').textContent = L.length ? `${fr(L.length,0)} groupes équivalents, soit ${fr(n,0)} des 270 725 combinaisons (${pc(n*100/TOTAL, n < 270 ? 2 : 1)}).` : E.fam === 'FAV' && !E.fav.length ? 'Tu n’as encore gardé aucune main. Utilise « Garder cette main » dans « Ma main ».' : 'Aucune main ne correspond. Enlève un filtre.';
+  $('liste').innerHTML = L.slice(0,montre).map(m => { const a = s.A[m.i], q = a ? s.Q[m.i] : Math.max(4,s.Q[m.i]); return `<button data-voir="${m.h}">${main(m.h)}<span class="in"><b>${FN[m.fam].n}</b><small>${SUITC[m.su] === 'Aucune' ? 'Sans couleur' : SUITC[m.su]}, × ${m.n}</small></span><span class="pas c${q}">${verbe(x,a)}</span></button>`; }).join('');
+  $('plus').hidden = L.length <= montre;
+}
+
+/* ---------- Entraînement ---------- */
+let Q = null, sur = false;
+function tirage() {
+  const pos = E.qm === 'ici' ? E.pos : POS[Math.floor(Math.random()*5)], x = E.qm === 'ici' ? ctx() : ctx({pos, sit:'open', tapis:100});
+  if (x.non) { Q = {x, non:x.non}; return; }
+  const s = strategie(x), lim = s.t.tot >= 100 ? s.t.rel : s.t.tot;
+  let m, n = 0; const pres = Math.random() < .6;
+  do { let k = Math.floor(Math.random()*TOTAL); m = null; for (const o of M) { k -= o.n; if (k < 0) { m = o; break; } } n++; } while (n < 60 && (pres ? Math.abs(s.C[m.i]-lim) > lim*.7 : false));
+  const p = PERM[Math.floor(Math.random()*24)]; Q = {x, m, h:m.h.map(c => (c&~3)+p[c&3]), rep:null};
+}
+function quiz() {
+  if (!Q || (E.qm === 'ici' && !Q.rep && Q.cle !== JSON.stringify(ctx()))) { tirage(); if (E.qm === 'ici') Q.cle = JSON.stringify(ctx()); }
+  const S = E.quiz, z = $('quiz'), t = `<h2>Dois-tu entrer dans ce coup ?</h2><div class="seg" style="max-width:520px"><button data-qm="open" aria-pressed="${E.qm === 'open'}">Ouverture, au hasard</button><button data-qm="ici" aria-pressed="${E.qm === 'ici'}">Ma situation</button></div>`;
+  if (Q.non) { z.innerHTML = t+`<div class="note">${Q.non}</div>`; return; }
+  const {x,m,h} = Q, s = strategie(x), a = s.A[m.i], pay = s.pp > 0;
+  const ops = [0,...(pay ? [1] : []),2].filter(o => !(o === 0 && x.sit === 'limp' && x.pos === 'BB'));
+  let suite;
+  if (Q.rep == null) suite = `<div class="rep">${ops.map(o => `<button class="btn" data-rep="${o}">${verbe(x,o)}</button>`).join('')}</div>`;
+  else { const ok = Q.rep === a, q = a ? s.Q[m.i] : Math.max(4,s.Q[m.i]), an = analyse(h);
+    suite = `<div class="verdict c${ok ? 1 : 5}" style="text-align:left;margin:14px 0"><strong>${ok ? 'Bien joué' : !a ? 'Main en trop' : !Q.rep ? 'Occasion manquée' : 'Presque'}</strong><div class="m">${verbe(x,a)}</div><p>${QN[q]}. ${phrase(x,m,s,a)}</p></div><ul class="pl ${a ? '' : 'mo'}" style="text-align:left">${raisons(an,a).slice(0,2).map(t => `<li>${t}</li>`).join('')}</ul><div class="rg" style="margin-top:12px"><button class="btn" data-voir="${h}">Analyser</button><button class="btn or" data-suivant>Main suivante</button></div>`; }
+  const lp = POS.filter(p => S.pos[p] && S.pos[p][0]);
+  z.innerHTML = t+`<div style="max-width:560px"><div class="quiz"><p class="q" style="margin:20px 0 0">${x.pos}, ${POSN[x.pos]}</p><p class="sub">${resume(x)}</p>${main(h)}</div>${suite}
+  <div class="bloc"><h3>Tes résultats</h3>${S.n ? `<div class="st3"><div><b>${pc(100*S.ok/S.n,0)}</b>de bonnes réponses sur ${S.n}</div><div><b>${S.trop}</b>${S.trop > 1 ? 'mains jouées en trop' : 'main jouée en trop'}</div><div><b>${S.manque}</b>${S.manque > 1 ? 'occasions manquées' : 'occasion manquée'}</div></div>${lp.map(p => `<div class="jau"><b>${p}</b><span>${S.pos[p][2]} en trop sur ${S.pos[p][0]}</span><i style="--p:${100*S.pos[p][1]/S.pos[p][0]}%"></i></div>`).join('')}<p class="pt">La barre montre tes bonnes réponses. Les mains proches de la limite sortent plus souvent qu’à une vraie table.</p><button class="btn" data-zero>${sur ? 'Confirmer la remise à zéro' : 'Remettre à zéro'}</button>` : '<p class="sub">Réponds à une première main pour voir tes résultats, dont le nombre de mains jouées en trop.</p>'}</div></div>`;
+}
+function raisons(an,a) { const l = (a ? an.plus : [...an.moins,...an.dom]).filter(t => !/^(Aucun |Peu de risques)/.test(t)); return l.length ? l : [a ? 'Main équilibrée, sans gros défaut.' : 'Main correcte, mais trop juste pour cette place.']; }
+function repondre(r) {
+  if (Q.rep != null) return; const s = strategie(Q.x), a = s.A[Q.m.i], S = E.quiz, p = S.pos[Q.x.pos] = S.pos[Q.x.pos] || [0,0,0];
+  Q.rep = r; S.n++; p[0]++; if (r === a) { S.ok++; p[1]++; } else if (r && !a) { S.trop++; p[2]++; } else if (!r && a) S.manque++;
+  garder(); quiz();
+}
+
+/* ---------- Guide ---------- */
+function guide() {
+  $('guidec').innerHTML = `<h2>Jouer moins de mains, mais les bonnes</h2>
+  <p>En Omaha, presque toutes les mains ont l’air jouables. C’est le piège : une bonne main fait travailler ses quatre cartes ensemble.</p>
+  <ul><li><b>Compte tes cartes utiles.</b> Une carte isolée te fait jouer à trois cartes contre quatre.</li><li><b>Cherche deux couleurs assorties,</b> surtout avec un as. Sans couleur assortie, beaucoup de belles mains deviennent des mains à passer.</li><li><b>Joue plus serré quand tu parles tôt.</b> En UTG, le guide ouvre 17,9 % des mains ; au bouton, 47,2 %.</li><li><b>Méfie-toi des petites paires</b> et des couleurs basses : elles gagnent de petits pots et en perdent de gros.</li><li><b>Tapis profonds :</b> privilégie les tirages maximaux. <b>Tapis courts :</b> les grosses paires prennent de la valeur.</li></ul>
+  <h2>Lire les couleurs</h2><div class="leg">${[1,2,3,4,5].map(i => `<span class="c${i}">${QN[i]}</span>`).join('')}</div>
+  <p>Pour une main, la couleur dépend de ta place et de la situation : une même main peut être rouge en UTG et verte au bouton. Orange veut dire proche de la limite : passe dans le doute.</p>
+  <p><b>Pourcentage de mains à jouer :</b> sur 100 mains reçues, combien tu en joues. <b>Chance de gagner :</b> à quelle fréquence la main l’emporte si tout le monde est à tapis. Ce sont deux choses différentes.</p>
+  <h2>D’où viennent les chiffres</h2>
+  <p><b>Données de solveur.</b> Les ouvertures par famille et par place viennent du guide d’Upswing Poker (simulation Monker Solver, table à $10/$20). Le guide ne précise pas la profondeur des tapis ; ses totaux correspondent à ceux publiés ailleurs pour 100 BB. Je les ai recomptés sur les 270 725 combinaisons : ils concordent, à quelques dixièmes de point près selon la famille.</p>
+  <p>Les totaux d’ouverture à 50 et 150 BB, et les réponses de l’ouvreur face à une surrelance, viennent des tableaux publics de SolvePoker.</p>
+  <p><b>Simulation.</b> Les chances de gagner sont calculées pour cette appli : 60 000 coups par groupe de mains. « Trois bonnes mains » désigne des mains tirées dans les 30 % les plus fortes.</p>
+  <p><b>Estimations stratégiques.</b> Je n’ai pas trouvé de données fiables et gratuites pour les coups avec payeurs, les relances adverses, les défenses de grosse blinde et les tapis de 200 BB et plus. Ces conseils sont des repères raisonnables, pas des résultats de solveur, et l’appli l’indique à chaque fois. L’ordre des mains dans une même famille est aussi une estimation. Le guide dit seulement que les mains à trois ou quatre cartes de la même couleur se jouent un peu plus serré.</p>
+  <p>Guide Upswing, à copier :</p><code>https://upswingpoker.com/wp-content/uploads/2020/04/PLO-Preflop-Guide-RFI-v4-UpswingPoker.pdf</code><p style="margin-top:10px">Tableaux SolvePoker, à copier :</p><code>https://solvepoker.app/plo-preflop-charts</code>
+  <h2>Petit lexique</h2>
+  <ul><li><b>BB :</b> grosse blinde, l’unité pour compter les mises.</li><li><b>Relancer au pot :</b> miser le maximum autorisé en Pot Limit.</li><li><b>Surrelancer :</b> relancer quelqu’un qui a déjà relancé (3-bet).</li><li><b>Compléter :</b> ajouter la demi-blinde manquante en petite blinde.</li><li><b>Brelan :</b> trois cartes identiques, souvent grâce à une paire en main.</li><li><b>Combinaison maximale :</b> la meilleure main possible avec les cartes du tableau.</li></ul>
+  <h2>Sauvegarde</h2>
+  <p id="sauv">${etatSauv()}</p>
+  <div class="rg"><button class="btn or" data-export>Créer un fichier de sauvegarde</button><button class="btn" data-import>Récupérer une sauvegarde</button></div><input type="file" id="fic" accept=".json,application/json" hidden>
+  <p class="pt" style="margin-top:20px">Outil d’étude, à utiliser en dehors des parties. La plupart des sites de poker interdisent ce type d’aide pendant le jeu.</p>`;
+}
+const etatSauv = () => window.AndroidBackup ? 'Tout est gardé dans l’appli. Une copie est aussi rangée automatiquement dans Téléchargements, dossier Omaha.' : nuage ? 'Tout est gardé automatiquement et suit ton compte Claude sur tes appareils.' : 'Tout est gardé automatiquement sur cet appareil.';
+async function exporter() {
+  const d = new Date(), nomf = `Omaha-sauvegarde-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`, txt = JSON.stringify({appli:'omaha',donnees:{[CLEF]:JSON.stringify(E)}});
+  if (!window.AndroidSave && window.claude && claude.use) { const dl = await claude.use('downloads'); if (dl) { try { await dl.save({filename:nomf, data:new Blob([txt],{type:'application/json'})}); dire('Sauvegarde créée'); } catch { dire('Sauvegarde annulée'); } return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download = nomf; document.body.append(a); a.click(); a.remove(); if (!window.AndroidSave) dire('Sauvegarde créée');
+}
+
+/* ---------- Navigation et gestes ---------- */
+const VUES = {decision, tableau, mains:liste, entrainement:quiz, guide};
+const vue = () => VUES[location.hash.slice(1)] ? location.hash.slice(1) : 'decision';
+let der = '';
+function dessiner() {
+  const v = vue(); for (const k in VUES) $(k).hidden = k !== v; document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#'+v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  $('etat').innerHTML = `${esc(E.pos)}, ${E.tapis}${E.tapis === 300 ? '+' : ''} BB${E.strict ? '<br>Sélection stricte' : ''}`; segpos(); VUES[v](); if (v !== der) { scrollTo(0,0); der = v; }
+}
+const aller = v => { if (vue() === v) dessiner(); else location.hash = v; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) { if (e.target.id === 'voile') fermer(); return; } const d = b.dataset;
+  if (d.c != null) { const c = +d.c; prov = prov.includes(c) ? prov.filter(o => o !== c) : [...prov, c].slice(0,4); if (prov.length === 4) { pose([...prov]); fermer(); dessiner(); } else choix(); return; }
+  if ('fermer' in d) return fermer();
+  if (b.id === 'mes' || 'pick' in d) return ouvrir();
+  if (d.pos) { E.pos = d.pos; if (E.sit === 'bb' && d.pos !== 'BB') E.sit = 'raise'; montre = 40; }
+  else if (d.adv) E.adv = d.adv; else if (d.tapis) E.tapis = +d.tapis; else if (d.deja) E.deja = d.deja === '1'; else if ('strict' in d) E.strict = !E.strict;
+  else if ('hasard' in d) { const h = new Set(); while (h.size < 4) h.add(Math.floor(Math.random()*52)); pose([...h]); }
+  else if (d.hist) pose([...E.hist[+d.hist]]);
+  else if (d.voir) { pose(d.voir.split(',').map(Number)); if (vue() === 'entrainement' && Q) Object.assign(E, {pos:Q.x.pos, sit:Q.x.sit, tapis:Q.x.tapis, adv:Q.x.adv}); garder(); return aller('decision'); }
+  else if ('fav' in d) { const k = cle(E.main), n = E.fav.filter(h => cle(h) !== k); if (n.length === E.fav.length) { n.unshift([...E.main]); dire('Main gardée'); } E.fav = n; }
+  else if (d.fam) { E.fam = d.fam; E.fs = d.su || ''; E.fa = ''; texte = $('cherche').value = ''; montre = 40; garder(); return aller('mains'); }
+  else if (d.fs != null) { E.fs = d.fs; montre = 40; } else if (d.fa != null) { E.fa = d.fa; montre = 40; }
+  else if (b.id === 'plus') { montre += 40; return liste(); }
+  else if (d.rep) return repondre(+d.rep); else if ('suivant' in d) { Q = null; sur = false; return quiz(); }
+  else if (d.qm) { E.qm = d.qm; Q = null; }
+  else if ('zero' in d) { if (!sur) { sur = true; return quiz(); } sur = false; E.quiz = NEUF().quiz; }
+  else if ('export' in d) return exporter(); else if ('import' in d) return $('fic').click(); else return;
+  garder(); dessiner();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'sit') { E.sit = e.target.value; if (E.sit === 'bb') E.pos = 'BB'; garder(); dessiner(); }
+  if (e.target.dataset.posd != null) { E.pos = e.target.value; if (E.sit === 'bb' && E.pos !== 'BB') E.sit = 'raise'; montre = 40; garder(); dessiner(); }
+  if (e.target.id === 'fam') { E.fam = e.target.value; montre = 40; garder(); liste(); }
+  if (e.target.id === 'fic' && e.target.files[0]) e.target.files[0].text().then(t => { const o = JSON.parse(t); if (!o.donnees || !o.donnees[CLEF]) throw 0; E = propre(JSON.parse(o.donnees[CLEF])); garder(); dessiner(); dire('Sauvegarde récupérée'); }).catch(() => dire('Ce fichier n’est pas une sauvegarde d’Omaha'));
+});
+$('cherche').addEventListener('input', e => { texte = e.target.value; montre = 40; liste(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick').hidden) fermer(); });
+$('logo').addEventListener('error', () => $('logo').remove());
+
+(async () => {
+  try { const r = await fetch('mains.csv'); if (!r.ok) throw 0; charger(await r.text()); if (M.length !== 16432) throw 0; }
+  catch { $('charge').textContent = 'Les mains n’ont pas pu être chargées. Ferme l’appli puis ouvre-la à nouveau.'; return; }
+  $('charge').hidden = true; if (E.main.length === 4 && !E.hist.length) E.hist = [[...E.main]];
+  addEventListener('hashchange', dessiner); dessiner();
+  /* Version Claude : les préférences suivent le compte. La plus récente gagne. */
+  if (window.claude && claude.use) try {
+    const [db,u] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !u) return;
+    const id = await u.id(); if (!id) return; const doc = db.doc('data/users/'+id+'/etat'), sn = await doc.get(); let loin = null;
+    if (sn.exists) try { loin = JSON.parse(sn.data().json); } catch {}
+    if (!sn.exists && sn.metadata && sn.metadata.fromCache) return;
+    nuage = doc; if (loin && (+loin.t || 0) > E.t) { E = propre(loin); try { localStorage.setItem(CLEF, JSON.stringify(E)); } catch {} dessiner(); } else if (E.t) garder();
+    if (vue() === 'guide') guide();
+  } catch {}
+})();
+}
