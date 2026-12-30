@@ -101,8 +101,21 @@ function charger(csv) {
 const trouver = h => IDX.get(canon(h));
 
 /* ---------- Situation valable ? ---------- */
+/* Option (straddle) : x.op = son montant en grosses blindes, x.os = la place qui la pose.
+   La parole part de la place suivante et l'option parle en dernier, comme une grosse blinde. */
+const ordre = x => { const L = lieux(x.tb), i = x.op ? L.indexOf(x.os) : -1; return i < 0 ? L : [...L.slice(i+1), ...L.slice(0,i+1)]; };
+/* Situation sans option la plus proche : même nombre de joueurs derrière, tapis compté en options. Estimation. */
+function equiv(x) {
+  if (!x.op) return x;
+  const L = lieux(x.tb), O = ordre(x), m = p => p ? L[O.indexOf(p)] : p, b = (x.reel || x.tapis)/x.op; let pos = m(x.pos);
+  /* Deux joueurs derrière, mais sans avoir la position après le flop : plus serré qu'au bouton. */
+  if (pos === 'BTN' && x.pos !== 'BTN') pos = x.sit === 'open' || x.sit === 'tb' && x.deja ? 'HJ' : x.sit === 'limp' ? 'CO' : 'SB';
+  return {...x, pos, adv:m(x.adv), tapis:palier(b), op:0, os:'', sbr:.5, sit:x.sit === 'bb' && pos !== 'BB' ? 'raise' : x.sit};
+}
+/* Profondeur étudiée la plus proche du tapis réel. */
+const palier = b => b < 71 ? 50 : b < 122 ? 100 : b < 173 ? 150 : b < 245 ? 200 : 300;
 function adversaires(x) {
-  const L = lieux(x.tb), i = L.indexOf(x.pos);
+  const L = ordre(x), i = L.indexOf(x.pos);
   if (x.sit === 'raise' || x.sit === 'bb') return L.slice(0,i);
   if (x.sit === 'rc') return L.slice(0,Math.max(0,i-1));
   if (x.sit === 'multi') return L.slice(0,Math.max(0,i-2));
@@ -110,20 +123,20 @@ function adversaires(x) {
   return [];
 }
 function impossible(x) {
-  const L = lieux(x.tb), i = L.indexOf(x.pos), N = L.map(p => nomp(p,x.tb)), des = k => N.slice(k,-1).join(', ')+' ou BB';
+  const L = ordre(x), i = L.indexOf(x.pos), N = L.map(p => nomp(p,x.tb)), fin = i === L.length-1, des = k => N.slice(k,-1).join(', ')+' ou '+N[N.length-1];
   if (i < 0) return 'Cette place n’existe pas à 6 joueurs.';
-  if (x.sit === 'open' && x.pos === 'BB') return 'Si personne n’entre avant toi, tu gagnes le coup sans jouer. Choisis une autre situation.';
-  if (x.sit === 'limp' && !i) return 'UTG parle en premier : personne n’a pu payer avant toi.';
-  if (x.sit === 'raise' && !i) return 'UTG parle en premier : personne n’a pu relancer avant toi. Si on t’a relancé ensuite, choisis « Un joueur a surrelancé ».';
+  if (x.sit === 'open' && fin) return 'Si personne n’entre avant toi, tu gagnes le coup sans jouer. Choisis une autre situation.';
+  if (x.sit === 'limp' && !i) return N[0]+' parle en premier : personne n’a pu payer avant toi.';
+  if ((x.sit === 'raise' || x.sit === 'bb') && !i) return N[0]+' parle en premier : personne n’a pu relancer avant toi. Si on t’a relancé ensuite, choisis « Un joueur a surrelancé ».';
   if (x.sit === 'rc' && i < 2) return 'Il faut au moins deux joueurs avant toi. Choisis '+des(2)+'.';
   if (x.sit === 'multi' && i < 3) return 'Il faut au moins trois joueurs avant toi. Choisis '+des(3)+'.';
-  if (x.sit === 'tb' && x.deja && x.pos === 'BB') return 'La grosse blinde ne peut pas ouvrir en premier. Choisis « Non, je n’ai pas relancé ».';
+  if (x.sit === 'tb' && x.deja && fin) return 'Tu parles en dernier : tu ne peux pas avoir ouvert. Choisis « Non, je n’ai pas relancé ».';
   if (x.sit === 'tb' && !x.deja && i < 2) return 'Il faut un relanceur et un surrelanceur avant toi. Choisis '+des(2)+', ou indique que tu avais relancé.';
   return '';
 }
 
 /* Places où rester ne coûte rien : on ne passe jamais. En 5/5, la petite blinde a déjà mis autant que la grosse. */
-const gratis = x => x.sit === 'limp' && x.pos === 'BB' || x.sbr === 1 && x.pos === 'SB' && (x.sit === 'open' || x.sit === 'limp');
+const gratis = x => x.op ? x.sit === 'limp' && x.pos === x.os : x.sit === 'limp' && x.pos === 'BB' || x.sbr === 1 && x.pos === 'SB' && (x.sit === 'open' || x.sit === 'limp');
 /* ---------- Part des mains à jouer ---------- */
 function cibles(x) {
   const st = x.tapis, d = {50:[1.2,.95],100:[1,1],150:[.88,1],200:[.75,.97],300:[.65,.94]}[st];
@@ -178,6 +191,7 @@ function poids(m, x, tot = 100) {
 const CACHE = new Map();
 /* Action de chaque groupe de mains : 0 passer, 1 payer (ou parole), 2 relancer ; q = qualité 1 à 5. */
 function strategie(x) {
+  if (x.op) { const s = strategie(equiv(x)); return {...s, t:{...s.t, src:'estim'}}; }
   const id = [x.pos,x.sit,x.adv,x.tapis,x.deja,x.strict,gratis(x)].join();
   if (CACHE.has(id)) return CACHE.get(id);
   const t = cibles(x), A = new Uint8Array(M.length), Q = new Uint8Array(M.length), C = new Float32Array(M.length), fini = x.sit === 'tb' && x.deja;
@@ -195,16 +209,16 @@ function strategie(x) {
 /* Montants, en grosses blindes. x.sbr : petite blinde (0,5 par défaut) ; x.np : nombre de payeurs simples ;
    x.mise : mise totale de l'adversaire si elle est connue, sinon relance au pot ; x.reel : tapis exact s'il est connu. */
 function mise(x) {
-  const sb = x.sbr == null ? .5 : x.sbr, b = p => p === 'SB' ? sb : p === 'BB' ? 1 : 0, B = sb+1, tapis = x.reel || x.tapis;
-  let pot = B, a = 1, deja = b(x.pos), min = 0, max = 0;
+  const sb = x.sbr == null ? .5 : x.sbr, c = x.op || 1, b = p => (p === 'SB' ? sb : p === 'BB' ? 1 : 0) + (x.op && p === x.os ? c : 0), B = sb+1+(x.op || 0), tapis = x.reel || x.tapis;
+  let pot = B, a = c, deja = b(x.pos), min = 0, max = 0;
   const lire = () => { a = x.mise && x.mise >= min-1e-9 && x.mise <= max*1.15 ? x.mise : max; };
-  if (x.sit === 'limp') pot = B + (x.np || 1);
+  if (x.sit === 'limp') pot = B + (x.np || 1)*c;
   if (x.sit === 'raise' || x.sit === 'bb' || x.sit === 'rc' || x.sit === 'multi') {
-    min = 2; max = 1 + B + 1 - b(x.adv); lire(); pot = B + a - b(x.adv) + (x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
+    min = 2*c; max = 2*c + B - b(x.adv); lire(); pot = B + a - b(x.adv) + (x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
   }
   if (x.sit === 'tb') {
-    const o = x.deja ? x.pos : lieux(x.tb)[0], o1 = 1 + B + 1 - b(o), p1 = B + o1 - b(o);
-    min = 2*o1-1; max = o1 + p1 + o1 - b(x.adv); lire(); pot = p1 + a - b(x.adv); if (x.deja) deja = o1;
+    const o = x.deja ? x.pos : ordre(x)[0], o1 = 2*c + B - b(o), p1 = B + o1 - b(o);
+    min = 2*o1-c; max = o1 + p1 + o1 - b(x.adv); lire(); pot = p1 + a - b(x.adv); if (x.deja) deja = o1;
   }
   const payer = Math.max(0, Math.min(a,tapis) - deja), rel = Math.min(a + pot + a - deja, tapis);
   return {payer, rel, pot, a, min, max, deja, tapis, tout: rel >= tapis-1e-9, suit: a >= tapis};
