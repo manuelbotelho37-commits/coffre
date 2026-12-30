@@ -191,6 +191,11 @@ function poids(m, x, tot = 100) {
 const CACHE = new Map();
 /* Action de chaque groupe de mains : 0 passer, 1 payer (ou parole), 2 relancer ; q = qualité 1 à 5. */
 function strategie(x) {
+  /* Tu as déjà joué et on te relance : pas de tableau de solveur, on prend la situation connue la plus proche. */
+  if (x.rel) {
+    const L = ordre(x), y = {...x, rel:'', suite:null, ...(x.rel === 'limp' ? {pos:L[L.length-1],sit:'raise'} : x.rel === 'froid' ? {pos:L[L.length-1],sit:'tb',deja:false} : {sit:'tb',deja:true})}, l = adversaires(y);
+    if (!l.includes(y.adv)) y.adv = l[l.length-1]; const s = strategie(y); return {...s, t:{...s.t, src:'estim'}};
+  }
   if (x.op) { const s = strategie(equiv(x)); return {...s, t:{...s.t, src:'estim'}}; }
   const id = [x.pos,x.sit,x.adv,x.tapis,x.deja,x.strict,gratis(x)].join();
   if (CACHE.has(id)) return CACHE.get(id);
@@ -209,21 +214,36 @@ function strategie(x) {
 /* Montants, en grosses blindes. x.sbr : petite blinde (0,5 par défaut) ; x.np : nombre de payeurs simples ;
    x.moi : mon tapis ; x.caves : caves connues des autres joueurs ; x.reel : tapis effectif, qui sert au conseil ;
    x.mise : mise totale de l'adversaire si elle est connue, sinon relance au pot. */
+/* Déroule les actions dans l'ordre, en Pot Limit. suite = [[place, 'c' paye | 'r' relance | 'p' passe, montant total ou 0 = maximum]] */
+function derouler(x, suite) {
+  const c = x.op || 1, m = {SB:x.sbr == null ? .5 : x.sbr, BB:1}, log = [], tapis = x.moi || x.reel || x.tapis, cave = p => p === x.pos ? tapis : (x.caves && x.caves[p]) || Infinity;
+  if (x.op) m[x.os] = (m[x.os] || 0)+c; let niv = c, pas = c, n = 0; const pot = () => Object.values(m).reduce((s,v) => s+v,0);
+  for (const [p,k,v] of suite) {
+    const d = m[p] || 0, h = cave(p); let min = 0, max = 0;
+    if (k === 'c') m[p] = Math.max(d,Math.min(niv,h));
+    if (k === 'r') { max = Math.max(d,Math.min(niv+pot()+niv-d,h)); min = Math.min(niv+pas,max); m[p] = v ? Math.min(Math.max(v,min),max) : max; if (m[p] > niv) { pas = Math.max(pas,m[p]-niv); niv = m[p]; } n++; }
+    log.push({p,k,min,max,v:m[p] || 0,n});
+  }
+  return {m, log, niv, n, pot:pot(), tapis};
+}
 function mise(x) {
+  if (x.suite) {
+    const s = derouler(x,x.suite), deja = s.m[x.pos] || 0, payer = Math.max(0,Math.min(s.niv,s.tapis)-deja), rel = Math.min(s.niv+s.pot+s.niv-deja,s.tapis);
+    return {payer, rel, pot:s.pot, a:s.niv, deja, tapis:s.tapis, tout:rel >= s.tapis-1e-9, suit:s.niv >= s.tapis};
+  }
   const sb = x.sbr == null ? .5 : x.sbr, c = x.op || 1, b = p => (p === 'SB' ? sb : p === 'BB' ? 1 : 0) + (x.op && p === x.os ? c : 0), tapis = x.moi || x.reel || x.tapis,
     cave = p => p === x.pos ? tapis : (x.caves && x.caves[p]) || Infinity;
-  /* av : ceux qui ont juste payé ; mi : ceux qui ont payé la première relance ; ap : ceux qui ont payé la dernière. */
-  const du = (l,v) => (l || []).reduce((t,p) => t + Math.max(0,Math.min(v,cave(p))-b(p)), 0), B = sb+1+(x.op || 0) + du(x.av,c);
+  const B = sb+1+(x.op || 0);
   let pot = B, a = c, deja = b(x.pos), min = 0, max = 0, prem = null, o1 = 0, max1 = 0;
   /* Une mise adverse ne dépasse jamais ni le pot, ni la cave du joueur. */
   const borne = (v,n,h) => v ? Math.min(Math.max(v,Math.min(n,h)),h) : h;
-  if (x.sit === 'limp' && !x.av) pot = B + (x.np || 1)*c;
+  if (x.sit === 'limp') pot = B + (x.np || 1)*c;
   if (x.sit === 'raise' || x.sit === 'bb' || x.sit === 'rc' || x.sit === 'multi') {
-    min = 2*c; max = 2*c + B - b(x.adv); a = borne(x.mise,min,Math.min(max,cave(x.adv))); pot = B + a - b(x.adv) + (x.ap ? du(x.ap,a) : x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
+    min = 2*c; max = 2*c + B - b(x.adv); a = borne(x.mise,min,Math.min(max,cave(x.adv))); pot = B + a - b(x.adv) + (x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
   }
   if (x.sit === 'tb') {
-    const o = x.deja ? x.pos : x.prem || ordre(x)[0]; prem = o; max1 = Math.min(2*c + B - b(o), cave(o)); o1 = borne(x.m1,2*c,max1); const p1 = B + o1 - b(o) + du(x.mi,o1);
-    min = 2*o1-c; max = o1 + p1 + o1 - b(x.adv); a = borne(x.mise,min,Math.min(max,cave(x.adv))); pot = p1 + a - b(x.adv) + du(x.ap,a); if (x.deja) deja = o1;
+    const o = x.deja ? x.pos : ordre(x)[0]; prem = o; max1 = Math.min(2*c + B - b(o), cave(o)); o1 = max1; const p1 = B + o1 - b(o);
+    min = 2*o1-c; max = o1 + p1 + o1 - b(x.adv); a = borne(x.mise,min,Math.min(max,cave(x.adv))); pot = p1 + a - b(x.adv); if (x.deja) deja = o1;
   }
   const payer = Math.max(0, Math.min(a,tapis) - deja), rel = Math.min(a + pot + a - deja, tapis);
   return {prem, o1, max1, min1:Math.min(2*c,max1), payer, rel, pot, a, min, max, deja, tapis, tout: rel >= tapis-1e-9, suit: a >= tapis, tous: a >= cave(x.adv)};
