@@ -3,7 +3,7 @@ const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']
 const fr = (n,d=1) => Number(n).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d}), pc = (n,d=1) => fr(n,d)+' %';
 const QN = ['','Excellente main','Bonne main','Jouable selon la situation','Marginale','À éviter'];
 const CLEF = 'omaha.etat';
-const NEUF = () => ({v:1, t:0, tb:8, sb:1, bb:2, st:0, mise:0, np:1, cv:{}, os:'', op:0, dev:'$', pos:'CO', sit:'open', adv:null, tapis:100, deja:true, strict:false, main:[48,44,41,37], fav:[], hist:[], fs:'', fa:'', fam:'', cmp:[], err:[], jr:[], quiz:{n:0,ok:0,trop:0,manque:0,pos:{}}, qm:'open'});
+const NEUF = () => ({v:1, t:0, tb:8, sb:2, bb:4, act:{}, st:0, mise:0, np:1, cv:{}, os:'', op:0, dev:'$', pos:'CO', sit:'open', adv:null, tapis:100, deja:true, strict:false, main:[48,44,41,37], fav:[], hist:[], fs:'', fa:'', fam:'', cmp:[], err:[], jr:[], quiz:{n:0,ok:0,trop:0,manque:0,pos:{}}, qm:'open'});
 const ENS = {tb:[8,6], pos:P8, sit:Object.keys(SIT), tapis:[50,100,150,200,300]};
 const BLINDES = [[1,2],[2,4],[5,5]];
 const eu = v => { v = Math.round(v*100)/100; return v.toLocaleString('fr-FR',{minimumFractionDigits:Number.isInteger(v) ? 0 : 2,maximumFractionDigits:2})+' '+E.dev; };
@@ -31,13 +31,35 @@ function propre(o) {
   const ok4 = q => q && main(q.h) && q.h.length === 4 && sit(q.x);
   if (Array.isArray(o.err)) n.err = o.err.filter(ok4).slice(0,200).map(q => ({h:[...q.h], x:[...q.x.slice(0,5), q.x[5] === 8 ? 8 : 6, q.x[6] === 1 ? 1 : 0, q.x[7] || '', q.x[7] ? q.x[8] : 0], ok:q.ok === 1 ? 1 : 0}));
   if (Array.isArray(o.jr)) n.jr = o.jr.filter(s => s && Number.isFinite(s.d) && Array.isArray(s.m)).slice(0,200).map(s => ({d:s.d, n:Math.min(99999,Math.max(0,s.n|0)), m:s.m.filter(q => ok4(q) && [0,1,2].includes(q.r)).slice(0,1500).map(q => ({h:[...q.h], x:[...q.x.slice(0,5), q.x[5] === 8 ? 8 : 6, q.x[6] === 1 ? 1 : 0, q.x[7] || '', q.x[7] ? q.x[8] : 0], r:q.r}))}));
+  /* Ce que chaque place a fait. Une ancienne sauvegarde ne connaissait que la situation. */
+  if (o.act && typeof o.act === 'object') { for (const p of P8) { const q = o.act[p]; if (Array.isArray(q) && (q[0] === 'c' || q[0] === 'r')) n.act[p] = [q[0], arg(q[1],1e8)]; } }
+  else { if (n.sb === 1 && n.bb === 2) { n.sb = 2; n.bb = 4; } n.act = poserAct(n); }
   if (o.qm === 'ici' || o.qm === 'err') n.qm = o.qm;
   if (['','DS','SS','R','T'].includes(o.fs)) n.fs = o.fs; if (['','2','1','0','j'].includes(o.fa)) n.fa = o.fa; if (o.fam === 'FAV' || FN[o.fam]) n.fam = o.fam;
   return n;
 }
 let E = NEUF(); try { E = propre(JSON.parse(localStorage.getItem(CLEF))); } catch {}
-let nuage = null, minut;
+let nuage = null, minut, sel = '', reg = false;
+/* Situation → ce que chaque place a fait. */
+function poserAct(e) {
+  const L = ordre(e), i = L.indexOf(e.pos), o = {}; if (i < 0 || impossible(e)) return o;
+  if (e.sit === 'limp') L.slice(Math.max(0,i-e.np),i).forEach(p => o[p] = ['c',0]);
+  const l = adversaires(e); if (!l.length) return o; const v = l.includes(e.adv) ? e.adv : l[l.length-1], k = L.indexOf(v);
+  if (e.sit === 'tb') o[e.deja ? e.pos : L[0]] = ['r',0]; o[v] = ['r',e.mise || 0];
+  L.slice(k+1,k+1+(e.sit === 'rc' ? 1 : e.sit === 'multi' ? 2 : 0)).forEach(p => o[p] = ['c',0]);
+  return o;
+}
+/* Ce que chaque place a fait → situation. */
+function deduire() {
+  const L = ordre(E), i = L.indexOf(E.pos), k = p => L.indexOf(p); if (i < 0) return; const A = {}; for (const p of L) if (E.act[p]) A[p] = E.act[p];
+  const R = () => L.filter(p => A[p] && A[p][0] === 'r'), der = R().filter(p => k(p) > i).pop();
+  if (der) { for (const p of R()) if (p !== der && p !== E.pos) delete A[p]; if (!A[E.pos] || A[E.pos][0] !== 'r') A[E.pos] = ['r',0]; }
+  else { L.slice(i).forEach(p => delete A[p]); R().slice(1,-1).forEach(p => delete A[p]); }
+  E.act = A; const r = R(), v = r[r.length-1], C = L.filter(p => A[p] && A[p][0] === 'c'), n = v ? C.filter(p => k(p) > k(v)).length : C.length;
+  E.sit = !v ? n ? 'limp' : 'open' : r.length > 1 ? 'tb' : n > 1 ? 'multi' : n ? 'rc' : 'raise'; E.deja = !!der || E.sit !== 'tb'; if (v) { E.adv = v; E.mise = A[v][1]; } else { E.mise = 0; E.np = Math.min(4,Math.max(1,n)); }
+}
 function garder() {
+  deduire();
   E.t = Date.now(); try { localStorage.setItem(CLEF, JSON.stringify(E)); } catch {}
   if (nuage) { clearTimeout(minut); minut = setTimeout(() => nuage.set({json:JSON.stringify(E)}).catch(() => {}), 1500); }
 }
@@ -50,6 +72,10 @@ const main = h => `<span class="main" role="img" aria-label="${h.map(c => NOMS[c
 function ctx(sur = {}) {
   const x = {tb:E.tb, pos:E.pos, sit:E.sit, adv:E.adv, tapis:E.tapis, deja:E.deja, strict:E.strict, sbr:E.bb ? E.sb/E.bb : .5, np:E.np, mise:E.bb && E.mise ? E.mise/E.bb : 0, os:E.os, op:E.bb && E.os ? E.op/E.bb : 0, ...sur};
   if (!x.op || !lieux(x.tb).includes(x.os)) { x.op = 0; x.os = ''; }
+  if (!Object.keys(sur).length) {
+    const L = ordre(x), r = L.filter(p => E.act[p] && E.act[p][0] === 'r').map(p => L.indexOf(p)), c = f => L.filter((p,i) => E.act[p] && E.act[p][0] === 'c' && f(i)), d = r[r.length-1];
+    if (!r.length) { if (x.sit === 'limp') x.av = c(() => true); } else { x.av = c(i => i < r[0]); x.mi = c(i => i > r[0] && i < d); x.ap = c(i => i > d); if (r.length > 1) { x.prem = L[r[0]]; x.m1 = E.bb ? E.act[x.prem][1]/E.bb : 0; } }
+  }
   if (!lieux(x.tb).includes(x.pos)) x.pos = 'UTG'; if (x.sit === 'bb' && x.pos !== 'BB') x.sit = 'raise';
   if (impossible(x)) return {...x, non:impossible(x)};
   const a = adversaires(x); if (!a.includes(x.adv)) x.adv = a.length ? a[a.length-1] : null;
@@ -67,30 +93,58 @@ const resume = x => (x.sit === 'open' ? 'Personne n’est entré' : SIT[x.sit].c
 const segtb = () => `<div class="seg">${[8,6].map(n => `<button data-tb="${n}" aria-pressed="${n === E.tb}">${n} joueurs</button>`).join('')}</div>`;
 
 /* ---------- Ma main ---------- */
-const PL = {6:{UTG:[14,31],HJ:[50,10],CO:[86,31],BTN:[86,70],SB:[50,91],BB:[14,70]}, 8:{U8:[11,32],M8:[33,9],UTG:[67,9],HJ:[89,32],CO:[89,69],BTN:[67,91],SB:[33,91],BB:[11,69]}};
-/* Où se posent les mises, sur le tapis vert, devant chaque place. */
-const PM = {6:{UTG:[33,27],HJ:[50,24],CO:[69,27],BTN:[69,74],SB:[50,77],BB:[31,74]}, 8:{U8:[32,30.5],M8:[38,21.5],UTG:[63,21.5],HJ:[68,30.5],CO:[68,70.5],BTN:[63,79],SB:[38,79],BB:[32,70.5]}};
+const PL = {6:{UTG:[14,31],HJ:[50,9],CO:[86,31],BTN:[86,68],SB:[50,91],BB:[14,68]}, 8:{U8:[11,32.5],M8:[33,9],UTG:[67,9],HJ:[89,32.5],CO:[89,68],BTN:[67,91],SB:[33,91],BB:[11,68]}};
+/* La mise se pose juste devant sa place, côté tapis : dessous pour les places du haut, dessus pour celles du bas, à côté pour les autres. */
+const cote = ([x,y]) => y < 20 ? 'h' : y > 80 ? 'b' : x < 50 ? 'g' : 'd';
 /* Mises visibles sur le tapis : blindes, option, relances. */
 function jetons(x) {
   const o = {SB:x.sbr, BB:1}, rouge = {}; if (x.op) o[x.os] = Math.max(x.op, o[x.os] || 0);
   if (!x.non) { const z = mise(x); if (z.prem) { o[z.prem] = z.o1; if (z.prem !== x.pos) rouge[z.prem] = 1; } if (z.max) { o[x.adv] = z.a; rouge[x.adv] = 1; } }
-  return lieux(x.tb).filter(p => o[p]).map(p => `<span class="jet${rouge[p] ? ' r' : ''}" style="left:${PM[x.tb][p][0]}%;top:${PM[x.tb][p][1]}%">${somme(o[p])}</span>`).join('');
+  return lieux(x.tb).filter(p => o[p]).map(p => `<span class="jet ${cote(PL[x.tb][p])}${rouge[p] ? ' r' : ''}" style="--x:${PL[x.tb][p][0]}%;--y:${PL[x.tb][p][1]}%">${somme(o[p])}</span>`).join('');
 }
 const caveDe = p => !E.bb ? 0 : p === E.pos ? E.st || E.tapis*E.bb : E.cv[p] || 0;
 /* Ce que montre la table, en une phrase. */
+const liste2 = l => l.length > 1 ? l.slice(0,-1).join(', ')+' et '+l[l.length-1] : l[0];
 function recit(x) {
-  const n = p => nomp(p,x.tb); if (x.non) return ''; if (x.sit === 'open') return 'Personne n’est entré avant toi.';
-  const z = mise(x), au = E.mise ? '' : z.tous ? ', à tapis' : ' (maximum au pot, à corriger si besoin)';
-  if (x.sit === 'limp') return `${x.np > 1 ? x.np+' joueurs ont' : 'Un joueur a'} juste payé ${somme(x.op || 1)}${x.np > 1 ? ' chacun' : ''}.`;
-  if (x.sit === 'tb') return `${x.deja ? `Tu as relancé à ${somme(z.o1)}` : `Un joueur a relancé (ici ${n(z.prem)}, à ${somme(z.o1)})`}, puis ${n(x.adv)} a surrelancé à ${somme(z.a)}${au}.`;
-  return `${n(x.adv)} a relancé à ${somme(z.a)}${au}${x.sit === 'rc' ? ', et un joueur a payé' : x.sit === 'multi' ? ', et deux joueurs ont payé' : ''}.`;
+  const n = l => liste2(l.map(p => nomp(p,x.tb))), ont = l => l.length > 1 ? ' ont' : ' a', pt = l => l && l.length ? `, ${n(l)}${ont(l)} payé` : '';
+  if (x.non || x.sit === 'open') return 'Personne n’est entré. Touche un joueur s’il paye ou s’il relance.';
+  const z = mise(x), av = x.av && x.av.length ? n(x.av)+ont(x.av)+' payé '+somme(x.op || 1) : '';
+  if (x.sit === 'limp') return av+'.';
+  return (av ? av+', puis ' : '') + (x.sit === 'tb' ? `${x.deja ? (av ? 'tu' : 'Tu')+' as' : n([z.prem])+' a'} relancé à ${somme(z.o1)}${pt(x.mi)}, puis ${n([x.adv])} a surrelancé à ${somme(z.a)}` : `${n([x.adv])} a relancé à ${somme(z.a)}`) + pt(x.ap)+'.';
+}
+/* La petite barre sous la table : ce qu'a fait le joueur touché. */
+function barre(x) {
+  const pas = (id,v,min,max) => `<div class="pmo"><button data-pas="-1" aria-label="Moins"${v <= min+.001 ? ' disabled' : ''}>−</button><input type="text" inputmode="decimal" id="mb-${id}" aria-label="Montant total" value="${nu(v)}" autocomplete="off"><button data-pas="1" aria-label="Plus"${v >= max-.001 ? ' disabled' : ''}>+</button></div>`;
+  const tete = (t,l = '') => `<div class="bh"><b>${t}</b>${l}<button data-ferme2 aria-label="Fermer">✕</button></div>`;
+  if (sel === 'option') return tete('Option (straddle)','<div class="bl"><button data-sansop>Enlever</button></div>')+`<div class="bo"><select id="osel" aria-label="Qui pose l’option">${lieux(E.tb).slice(0,-2).map(p => `<option value="${p}"${p === E.os ? ' selected' : ''}>${nomp(p,E.tb)}</option>`).join('')}</select>${pas('op',E.op,E.bb*1.01,Infinity)}</div>`;
+  const p = sel, L = ordre(x), i = L.indexOf(x.pos), k = L.indexOf(p), moi = k === i, q = E.act[p], e = q ? q[0] : 'p', z = x.non ? null : mise(x), cave = caveDe(p);
+  const r = L.filter((o,j) => j < k && E.act[o] && E.act[o][0] === 'r'), du = !r.length ? x.op || 1 : r.length > 1 || r[0] === x.adv ? z.a : z.o1;
+  const b = (v,t) => `<button data-fait="${v}" aria-pressed="${e === v}">${t}</button>`;
+  const choix = moi ? '' : `<div class="seg">${b('p',k > i ? 'Rien' : 'Passe')}${k < i || r.includes(x.pos) ? b('c','Paye '+somme(du)) : ''}${b('r',r.length || k > i ? 'Surrelance' : 'Relance')}</div>`;
+  let m = ''; if (e === 'r' && E.bb) { const d = p === x.adv, v = d ? z.a : z.o1, n = d ? z.min : z.min1, h = d ? Math.min(z.max, x.caves && x.caves[p] || Infinity) : z.max1; m = `<div class="bm">${pas('mise',v*E.bb,Math.min(n,h)*E.bb,h*E.bb)}<small>${v >= h-.001 ? 'C’est le maximum' : 'Maximum '+somme(h)}</small></div>`; }
+  return tete(nomp(p,E.tb)+(moi ? e === 'r' ? ', ta relance' : ', ta place' : ''),`<div class="bl"><button data-cave="${p}">${moi ? 'Ta cave' : 'Cave'}${cave ? ' '+eu(cave) : ''}</button>${moi ? '' : `<button data-pos="${p}">C’est ma place</button>`}${p === 'SB' || p === 'BB' ? '<button data-bl="autre">Blindes</button>' : ''}</div>`)+choix+m;
+}
+/* Applique le geste fait sur la barre. */
+function geste(v) {
+  const L = ordre(E), k = L.indexOf(sel), i = L.indexOf(E.pos), A = E.act;
+  if (v === 'p') { delete A[sel]; if (k > i) delete A[E.pos]; } else {
+    A[sel] = [v,0]; const R = L.filter(p => A[p] && A[p][0] === 'r');
+    if (v === 'r' && k < i) for (const p of R) if (L.indexOf(p) > i) delete A[p];
+    if (v === 'r' && k > i) for (const p of R) if (L.indexOf(p) > i && p !== sel) delete A[p];
+    if (v === 'r' && k < i) { const l = R.filter(p => L.indexOf(p) < i && p !== sel); l.slice(1).forEach(p => delete A[p]); }
+  }
+  if (v !== 'r' || !E.bb) sel = '';
+}
+function bouger(s) {
+  const x = ctx(), v = sel === 'option' ? E.op : (sel === x.adv ? mise(x).a : mise(x).o1)*E.bb; regler(sel === 'option' ? 'op' : 'mise', Math.max(.01, Math.round((v+s*E.bb)*100)/100), true);
 }
 function table(x) {
   $('table').innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="fe" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#1f5a3d"/><stop offset="1" stop-color="#0c2b1d"/></radialGradient><linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e3a1"/><stop offset=".45" stop-color="#d4a94e"/><stop offset=".72" stop-color="#8a6320"/><stop offset="1" stop-color="#ecd08a"/></linearGradient></defs><rect x="22" y="30" width="356" height="244" rx="120" fill="#000" opacity=".5"/><rect x="22" y="24" width="356" height="244" rx="120" fill="#1a140b" stroke="url(#or)" stroke-width="3"/><rect x="36" y="37" width="328" height="218" rx="106" fill="url(#fe)" stroke="#0008" stroke-width="2"/></svg>`
-  + lieux(E.tb).map(p => { const t = p === E.pos, r = !x.non && (p === x.adv || x.sit === 'tb' && !x.deja && p === mise(x).prem), v = caveDe(p);
-    return `<button class="siege${t ? ' toi' : r ? ' adv' : ''}" style="left:${PL[E.tb][p][0]}%;top:${PL[E.tb][p][1]}%" data-pos="${p}" aria-label="${nomp(p,E.tb)}, ${posn(p,E.tb)}${t ? ', ta place' : ''}${v ? ', cave '+eu(v) : ''}">${nomp(p,E.tb)}${t ? '·Toi' : ''}<small${v ? '' : ' class="vide"'}>${v ? eu(v) : 'Cave'}</small></button>`; }).join('') + jetons({...x, tb:E.tb})
+  + lieux(E.tb).map(p => { const t = p === E.pos, r = !x.non && (p === x.adv && x.sit !== 'open' && x.sit !== 'limp' || x.sit === 'tb' && !x.deja && p === mise(x).prem), v = caveDe(p);
+    return `<button class="siege${t ? ' toi' : r ? ' adv' : ''}${p === sel ? ' sel' : ''}" aria-expanded="${p === sel}" style="left:${PL[E.tb][p][0]}%;top:${PL[E.tb][p][1]}%" data-pos="${p}" aria-label="${nomp(p,E.tb)}, ${posn(p,E.tb)}${t ? ', ta place' : ''}${v ? ', cave '+eu(v) : ''}">${nomp(p,E.tb)}${t ? '·Toi' : ''}<small${v ? '' : ' class="vide"'}>${v ? eu(v) : 'Cave'}</small></button>`; }).join('') + jetons({...x, tb:E.tb})
   + `<button id="mes" aria-label="Changer mes cartes">${E.main.length === 4 ? main(E.main) : '<span class="main">'+[0,1,2,3].map(i => E.main[i] != null ? carte(E.main[i]) : '<span class="k v"><b>+</b></span>').join('')+'</span>'}<span>Toucher pour changer</span></button>`;
-  $('recit').innerHTML = x.non ? '' : `<span>${recit(x)}</span><button data-ctx>Modifier</button>`; $('recit').hidden = !!x.non;
+  $('recit').innerHTML = sel ? barre(x) : `<p>${recit(x)}</p>`;
+  $('vite').hidden = !!sel; $('vite').innerHTML = `<button class="btn" data-neuve>Nouvelle main</button><button class="btn" data-opt aria-pressed="${!!x.op}">${x.op ? 'Option '+nomo() : 'Ajouter une option'}</button>`;
 }
 function phrase(x, m, s, a) {
   const c = s.C[m.i], n = fr(s.t.tot >= 100 ? s.t.rel : s.t.tot);
@@ -100,10 +154,14 @@ function phrase(x, m, s, a) {
   if (a) return `Classée dans les ${pc(Math.max(.1,c), c < 10 ? 1 : 0)} meilleures mains. Tu joues ici les ${n} % meilleures.`;
   return `Il faut être dans les ${n} % meilleures mains. La tienne arrive à ${pc(c,0)}.`;
 }
+/* Personne n'est entré et tu es le dernier à parler. */
+function choixSit(x) {
+  return `<div class="verdict c0" style="grid-template-columns:1fr"><strong style="font-size:30px;color:var(--ink)">Tu parles en dernier</strong><p>Si tout le monde passe, tu gagnes le coup sans jouer. Sinon, touche sur la table le joueur qui a payé ou relancé.</p></div>`;
+}
 function decision() {
   const x = ctx(); table(x); reglages(x);
   const V = $('verdict'), D = $('dro');
-  if (x.non) { V.innerHTML = `<div class="verdict c0"><strong>Impossible</strong><p>${x.non}</p></div>`; D.innerHTML = ''; return; }
+  if (x.non) { V.innerHTML = choixSit(x); D.innerHTML = ''; return; }
   const s = strategie(x);
   if (E.main.length < 4) { V.innerHTML = `<button class="verdict c0" style="width:100%;text-align:left" data-pick><strong>Tes cartes ?</strong><p>Choisis ${4-E.main.length === 1 ? 'encore une carte' : 'encore '+(4-E.main.length)+' cartes'}.</p></button>`; D.innerHTML = ''; return; }
   const A = analyse(E.main), m = A.m, a = s.A[m.i], q = s.Q[m.i], z = mise(x);
@@ -142,22 +200,16 @@ function argent(x) {
   const c = E.bb ? BLINDES.findIndex(b => b[0] === E.sb && b[1] === E.bb) : 'non';
   const ch = (id,t,v,p,d) => `<div><label class="l" for="${id}">${t}</label><input type="text" inputmode="decimal" id="${id}" value="${v ? nu(v) : ''}" placeholder="${p}" autocomplete="off">${d ? `<small class="pt">${d}</small>` : ''}</div>`;
   let s = `<div class="ch"><span>Blindes de ta partie</span><div class="seg">${BLINDES.map((b,i) => `<button data-bl="${i}" aria-pressed="${i === c}">${b.join('/')} ${E.dev}</button>`).join('')}<button data-bl="autre" aria-pressed="${c === -1}">${c === -1 ? nu(E.sb)+'/'+nu(E.bb) : 'Autre'}</button><button data-bl="non" aria-pressed="${c === 'non'}">Sans</button></div>
-  <button class="btn" data-bl="option" style="width:100%;margin-top:8px">${x.op ? 'Option : '+nomo() : 'Ajouter une option (straddle)'}</button>
   ${x.op ? `<p class="pt" style="margin:6px 0 0">${nomp(ordre(x)[0],E.tb)} parle en premier, ${nomp(E.os,E.tb)} en dernier. Ton tapis vaut ${fr((x.reel || x.tapis)/x.op,0)} options. Conseils estimés.</p>` : E.bb && E.sb === E.bb ? '<p class="pt" style="margin:6px 0 0">Blindes égales : le pot de départ est plus gros, la relance au pot monte à '+somme(4)+' et la petite blinde peut dire parole. Les conseils, faits pour une petite blinde deux fois moins chère, sont donc un peu serrés.</p>' : ''}</div>`;
   if (!E.bb) return s;
-  const z = x.non ? null : mise(x), adv = z && z.max, bad = adv && E.mise && Math.abs(z.a-E.mise/E.bb) > .001;
-  s += `<div class="duo">${ch('bst','Ton tapis ('+E.dev+')',E.st,nu(E.tapis*E.bb),E.st ? `${fr(E.st/E.bb,0)} BB.${x.reel < x.moi ? ` Tapis qui compte : ${somme(x.reel)}, la cave de l’adversaire.` : ''}${x.op ? '' : ` Conseils pour ${x.tapis}${x.tapis === 300 ? ' BB et plus' : ' BB'}.`}${E.st/E.bb/(x.op || 1) < 35 ? ' Tapis très court : repères moins fiables.' : ''}` : x.reel < x.moi ? `Tapis qui compte : ${somme(x.reel)}, la cave de l’adversaire.` : 'Pour la cave des autres, touche leur place.')}${adv ? ch('bmi',x.sit === 'tb' ? 'Sa surrelance ('+E.dev+')' : 'Sa mise totale ('+E.dev+')',E.mise,nu(z.max*E.bb),bad && z.tous ? `Limitée à sa cave : ${somme(z.a)}.` : bad ? `Impossible ici : entre ${somme(Math.min(z.min,z.a))} et ${somme(z.max)}. Je garde ${somme(z.a)}.` : E.mise ? (z.a < z.max*.8 ? 'Mise sous le pot : le conseil, fait pour une mise au pot, est un peu trop serré.' : '') : 'Vide : relance au pot.') : ''}</div>`;
+  s += `<div class="duo">${ch('bst','Ton tapis ('+E.dev+')',E.st,nu(E.tapis*E.bb),E.st ? `${fr(E.st/E.bb,0)} BB.${x.reel < x.moi ? ` Tapis qui compte : ${somme(x.reel)}, la cave de l’adversaire.` : ''}${x.op ? '' : ` Conseils pour ${x.tapis}${x.tapis === 300 ? ' BB et plus' : ' BB'}.`}${E.st/E.bb/(x.op || 1) < 35 ? ' Tapis très court : repères moins fiables.' : ''}` : x.reel < x.moi ? `Tapis qui compte : ${somme(x.reel)}, la cave de l’adversaire.` : 'Pour la cave des autres, touche leur place.')}</div>`;
   return s;
 }
 function reglages(x) {
-  const a = x.non ? [] : adversaires(x);
-  $('regl').innerHTML = `<div class="ch posd"><label class="l" for="p5">Ta position</label><select id="p5" data-posd></select></div><div class="ch"><span>Joueurs à la table</span>${segtb()}</div><div class="ch"><label class="l" for="sit">Que s’est-il passé avant toi ?</label><select id="sit">${Object.entries(SIT).map(([k,v]) => `<option value="${k}"${k === E.sit ? ' selected' : ''}>${v.n}</option>`).join('')}</select></div>`
-  + (E.sit === 'tb' ? `<div class="ch"><span>Avais-tu relancé en premier ?</span><div class="seg"><button data-deja="1" aria-pressed="${E.deja}">Oui</button><button data-deja="0" aria-pressed="${!E.deja}">Non</button></div></div>` : '')
-  + (a.length ? `<div class="ch"><span>${x.sit === 'tb' ? 'Qui a surrelancé ?' : 'Qui a relancé ?'}</span><div class="seg">${a.map(p => `<button data-adv="${p}" aria-pressed="${p === x.adv}">${nomp(p,x.tb)}</button>`).join('')}</div></div>` : '')
-  + (E.sit === 'limp' ? `<div class="ch"><span>Combien ont juste payé ?</span><div class="seg">${[1,2,3,4].map(k => `<button data-np="${k}" aria-pressed="${k === E.np}">${k}</button>`).join('')}</div></div>` : '')
-  + argent(x) + `<div class="ch"><span>Tapis en jeu, en grosses blindes (BB)</span><div class="seg">${ENS.tapis.map(t => `<button data-tapis="${t}" aria-pressed="${t === E.tapis}">${t === 300 ? '300+' : t}${E.bb ? `<small>${eu(t*E.bb)}</small>` : ''}</button>`).join('')}</div></div>
-  <div class="ch"><button class="sw" role="switch" data-strict aria-checked="${E.strict}"><i></i><span>Sélection stricte<small>Joue 20 % de mains en moins que la référence.</small></span></button></div>
-  <div class="ch rg"><button class="btn or" data-pick>Choisir mes cartes</button><button class="btn" data-hasard>Au hasard</button></div>`
+  $('regl').innerHTML = `<div class="ch posd"><label class="l" for="p5">Ta position</label><select id="p5" data-posd></select></div>
+  <div class="ch rg"><button class="btn" data-reg aria-expanded="${reg}">${reg ? 'Fermer les réglages' : 'Réglages de la partie'}</button><button class="btn" data-hasard>Main au hasard</button></div>`
+  + (reg ? `<div class="ch"><span>Joueurs à la table</span>${segtb()}</div>` + argent(x) + `<div class="ch"><span>Tapis en jeu, en grosses blindes (BB)</span><div class="seg">${ENS.tapis.map(t => `<button data-tapis="${t}" aria-pressed="${t === E.tapis}">${t === 300 ? '300+' : t}${E.bb ? `<small>${eu(t*E.bb)}</small>` : ''}</button>`).join('')}</div></div>
+  <div class="ch"><button class="sw" role="switch" data-strict aria-checked="${E.strict}"><i></i><span>Sélection stricte<small>Joue 20 % de mains en moins que la référence.</small></span></button></div>` : '')
   + (E.hist.length > 1 ? `<div class="ch"><span>Dernières mains</span><div class="chips">${E.hist.slice(1,5).map((h,i) => `<button data-hist="${i+1}" style="padding:4px 6px;border-radius:10px"><span class="main" style="gap:2px">${main(h).replace(/class="k/g,'style="--k:23px" class="k')}</span></button>`).join('')}</div></div>` : '');
 }
 function pose(h) { E.main = h; if (h.length === 4) { const k = cle(h); E.hist = [[...h], ...E.hist.filter(o => cle(o) !== k)].slice(0,12); } garder(); }
@@ -171,35 +223,26 @@ function choix() {
 }
 /* ---------- Blindes et option : menu ouvert depuis la table ---------- */
 function mises() {
-  const c = (k,v,t) => `<button data-mb="${k}:${v}" aria-pressed="${(k === 'os' ? E.bb ? E.os : '' : E[k]) === v}">${t || eu(v)}</button>`, bb = E.bb || 2;
-  const l = (k,t,V,ph) => `<div class="mbl"><h3 id="t-${k}">${t}</h3><div class="chips">${V.map(v => c(k,v)).join('')}<input type="text" inputmode="decimal" id="mb-${k}" aria-label="${t}, autre montant" placeholder="${ph}" value="${E[k] && !V.includes(E[k]) ? nu(E[k]) : ''}" autocomplete="off"></div></div>`;
-  const S = l('sb','Petite blinde',[1,2,3,4,5,10],'Autre'), G = l('bb','Grosse blinde',[2,3,4,5,6,10],'Autre');
-  const O = `<div class="mbl"><h3>Option (straddle)</h3><p class="pt">Une mise posée avant les cartes. La place choisie parle alors en dernier.</p><div class="chips">${c('os','','Aucune')}${lieux(E.tb).slice(0,-2).map(p => c('os',p,nomp(p,E.tb))).join('')}</div>${E.bb && E.os ? `<div style="margin-top:12px">${l('op','Montant de l’option',[2,3,4,5].map(k => Math.round(k*bb*100)/100),'Autre')}</div>` : ''}</div>`;
-  const p = feuille, place = lieux(E.tb).includes(p), moi = p === E.pos, x = ctx();
+  const c = (k,v) => `<button data-mb="${k}:${v}" aria-pressed="${E[k] === v}">${eu(v)}</button>`, bb = E.bb || 4, p = feuille, place = lieux(E.tb).includes(p), moi = p === E.pos;
+  const l = (k,t,V) => `<div class="mbl"><h3>${t}</h3><div class="chips">${V.map(v => c(k,v)).join('')}<input type="text" inputmode="decimal" id="mb-${k}" aria-label="${t}, autre montant" placeholder="Autre" value="${E[k] && !V.includes(E[k]) ? nu(E[k]) : ''}" autocomplete="off"></div></div>`;
   const V = [50,100,150,200,300].map(k => k*bb), cv = moi ? E.st : E.cv[p] || 0;
-  const C = place ? `<div class="mbl"><h3>${moi ? 'Ta cave' : 'Sa cave'}</h3><div class="chips">${V.map(v => `<button data-mb="cv:${v}" aria-pressed="${cv === v}">${eu(v)}</button>`).join('')}<input type="text" inputmode="decimal" id="mb-cv" aria-label="Cave, autre montant" placeholder="Autre" value="${cv && !V.includes(cv) ? nu(cv) : ''}" autocomplete="off">${cv ? '<button data-mb="cv:0">Effacer</button>' : ''}</div></div>` : '';
-  /* Cette place a-t-elle relancé ? */
-  const sitR = ['raise','rc','multi','tb','bb'].includes(E.sit) ? E.sit : 'raise', y = ctx({sit:sitR}), peut = place && !moi && !y.non && adversaires(y).includes(p), est = !x.non && x.adv === p;
-  let A = ''; if (est) { const z = mise(x), h = Math.min(z.max, x.caves && x.caves[p] || Infinity), W = [...new Set([Math.min(z.min,h),(z.min+h)/2,h].filter(v => v <= h).map(v => Math.round(v*E.bb*100)/100))];
-    A = `<div class="mbl"><h3>${x.sit === 'tb' ? 'Sa surrelance' : 'Sa relance'}, mise totale</h3><div class="chips">${E.bb ? W.map(v => `<button data-mb="mise:${v}" aria-pressed="${Math.abs(z.a*E.bb-v) < .006}">${eu(v)}</button>`).join('')+`<input type="text" inputmode="decimal" id="mb-mise" aria-label="Sa mise, autre montant" placeholder="Autre" value="${E.mise && !W.some(v => Math.abs(z.a*E.bb-v) < .006) ? nu(z.a*E.bb) : ''}" autocomplete="off">` : ''}<button data-mb="non:1">N’a pas relancé</button></div><p class="pt" style="margin:8px 0 0">Le plus grand montant est le maximum possible.</p></div>`; }
-  else if (peut) A = `<button class="btn" style="width:100%;margin-bottom:6px" data-mb="adv:${p}">${sitR === 'tb' ? 'Cette place a surrelancé' : 'Cette place a relancé'}</button>`;
-  const T = place ? posn(p,E.tb) : '', D = `<div class="mbl"><h3>Monnaie</h3><div class="seg" style="max-width:220px">${['$','€'].map(d => `<button data-dev="${d}" aria-pressed="${E.dev === d}">${d}</button>`).join('')}</div></div>`;
-  $('pick').innerHTML = `<div class="pt4"><div><h3 style="margin:0;font-size:26px">${place ? nomp(p,E.tb)+(moi ? ', ta place' : '') : 'Blindes et option'}</h3>${place ? `<span class="pt">${T[0].toUpperCase()+T.slice(1)}</span>` : ''}</div><button class="btn" data-fermer>Fermer</button></div>
-  ${place && !moi ? `<button class="btn or" style="width:100%;margin-bottom:8px" data-pos="${p}" data-assis>Je suis à cette place</button>` : ''}
-  ${A}${C}${p === 'option' ? O+S+G : p === 'BB' ? G+S+O : p === 'SB' || !place ? S+G+O : O}${D}
-  <button class="btn or" style="width:100%;margin-top:14px" data-fermer>Terminé</button>`;
+  $('pick').innerHTML = `<div class="pt4"><h3 style="margin:0;font-size:26px">${place ? (moi ? 'Ta cave' : 'Cave de '+nomp(p,E.tb)) : 'Blindes'}</h3><button class="btn" data-fermer>Fermer</button></div>`
+  + (place ? `<div class="chips mbl" style="border:0">${V.map(v => `<button data-mb="cv:${v}" aria-pressed="${cv === v}">${eu(v)}</button>`).join('')}<input type="text" inputmode="decimal" id="mb-cv" aria-label="Cave, autre montant" placeholder="Autre" value="${cv && !V.includes(cv) ? nu(cv) : ''}" autocomplete="off">${cv ? '<button data-mb="cv:0">Effacer</button>' : ''}</div>`
+  : l('sb','Petite blinde',[1,2,3,4,5,10])+l('bb','Grosse blinde',[2,3,4,5,6,10])+`<div class="mbl"><h3>Monnaie</h3><div class="seg" style="max-width:220px">${['$','€'].map(d => `<button data-dev="${d}" aria-pressed="${E.dev === d}">${d}</button>`).join('')}</div></div>`)
+  + '<button class="btn or" style="width:100%;margin-top:14px" data-fermer>Terminé</button>';
 }
 function ouvrirMises(p) { feuille = p; avant = null; $('pick').setAttribute('aria-label','Réglages de la place'); $('voile').hidden = $('pick').hidden = false; $('pick').scrollTop = 0; mises(); $('pick').querySelector('button').focus({preventScroll:true}); }
 /* Change une mise en gardant l'ensemble cohérent : petite blinde ≤ grosse blinde < option. */
-function regler(k,v) {
-  if (k === 'adv') { if (!['raise','rc','multi','tb','bb'].includes(E.sit)) E.sit = 'raise'; E.adv = v; E.mise = 0; return; }
-  if (k === 'non') { E.sit = 'open'; E.mise = 0; return; }
-  if (k === 'mise') { if (!v) { E.mise = 0; return; } E.mise = v; const z = mise(ctx()), r = Math.round(z.a*E.bb*100)/100; if (Math.abs(r-v) > .006) dire(`${v > r ? 'Maximum' : 'Minimum'} possible ici : ${eu(r)}`); E.mise = r; return; }
+function regler(k,v,doux) {
+  if (k === 'mise') {
+    const q = E.act[sel]; if (!q) return; q[1] = v || 0; deduire(); const x = ctx(), z = mise(x), d = sel === x.adv, r = Math.round((d ? z.a : z.o1)*E.bb*100)/100, h = d ? Math.min(z.max, x.caves && x.caves[sel] || Infinity) : z.max1;
+    if (v && !doux && Math.abs(r-v) > .006) dire(`${v > r ? 'Maximum' : 'Minimum'} possible ici : ${eu(r)}`); q[1] = r >= h*E.bb-.006 ? 0 : r; return;
+  }
   if (k === 'cv') {
-    if (v > 1e8) return; if (!E.bb) { E.sb = 1; E.bb = 2; }
+    if (v > 1e8) return; if (!E.bb) { E.sb = 2; E.bb = 4; }
     if (feuille === E.pos) { E.st = v; if (v) E.tapis = palier(v/E.bb); } else if (v) E.cv[feuille] = v; else delete E.cv[feuille]; return;
   }
-  if (k === 'os') { E.os = v; if (v && !E.bb) { E.sb = 1; E.bb = 2; } if (v && E.op <= E.bb) E.op = 2*E.bb; if (!v) E.op = 0; }
+  if (k === 'os') { E.os = v; if (v && !E.bb) { E.sb = 2; E.bb = 4; } if (v && E.op <= E.bb) E.op = 2*E.bb; if (!v) E.op = 0; }
   else if (!v || v > 1e5) return dire('Écris un montant plus grand que zéro');
   else if (k === 'sb') { E.sb = v; if (!E.bb || v > E.bb) { E.bb = E.bb ? v : 2*v; dire('Grosse blinde : '+eu(E.bb)); } }
   else if (k === 'bb') { E.bb = v; if (!E.sb || v < E.sb) { E.sb = E.sb ? v : Math.round(v*50)/100; dire('Petite blinde : '+eu(E.sb)); } }
@@ -207,7 +250,7 @@ function regler(k,v) {
   if (E.os && E.op <= E.bb) { E.op = 2*E.bb; dire('Option : '+eu(E.op)); }
   recaler();
 }
-function recaler() { E.mise = 0; if (E.bb && E.st) E.tapis = palier(E.st/E.bb); if (E.qm === 'ici') Q = null; if (J) J.dit = ''; }
+function recaler() { for (const p in E.act) E.act[p][1] = 0; if (E.bb && E.st) E.tapis = palier(E.st/E.bb); if (E.qm === 'ici') Q = null; if (J) J.dit = ''; }
 function fermer() { feuille = ''; $('voile').hidden = $('pick').hidden = true; if (avant && avant.isConnected) avant.focus({preventScroll:true}); }
 
 /* ---------- Tableau ---------- */
@@ -294,7 +337,7 @@ function repondre(r) {
 const court = x => [x.pos, x.sit, x.adv, x.tapis, x.deja ? 1 : 0, x.tb, x.sbr === 1 ? 1 : 0, x.os || '', x.op || 0];
 const long = t => ({pos:t[0], sit:t[1], adv:t[2], tapis:t[3], deja:!!t[4], tb:t[5], sbr:t[6] ? 1 : .5, os:t[7] || '', op:t[7] ? t[8] : 0});
 /* Reprend une situation gardée comme situation courante. */
-function reprendre({pos,sit,adv,tapis,deja,tb,os,op}) { Object.assign(E,{pos,sit,adv,tapis,deja,tb,mise:0,st:0,os:'',op:0}); if (op) { if (!E.bb) { E.sb = 1; E.bb = 2; } E.os = os; E.op = Math.round(op*E.bb*100)/100; } }
+function reprendre({pos,sit,adv,tapis,deja,tb,os,op}) { Object.assign(E,{pos,sit,adv,tapis,deja,tb,mise:0,st:0,os:'',op:0}); if (op) { if (!E.bb) { E.sb = 1; E.bb = 2; } E.os = os; E.op = Math.round(op*E.bb*100)/100; } E.act = poserAct(E); sel = ''; deduire(); }
 /* Une erreur revient à l'entraînement jusqu'à deux bonnes réponses de suite. */
 const memeErr = (h,x) => { const k = canon(h)+court(x).join(); return E.err.findIndex(o => canon(o.h)+o.x.join() === k); };
 function noterErreur(h, x, juste) {
@@ -424,7 +467,8 @@ function guide() {
   <p><b>Estimations stratégiques.</b> Je n’ai pas trouvé de données fiables et gratuites pour les coups avec payeurs, les autres relances adverses, les défenses de grosse blinde et les tapis de 200 BB et plus. Ces conseils sont des repères raisonnables, pas des résultats de solveur, et l’appli l’indique à chaque fois. L’ordre des mains dans une même famille est aussi une estimation. Le guide dit seulement que les mains à trois ou quatre cartes de la même couleur se jouent un peu plus serré.</p>
   <p>Guide Upswing, à copier :</p><code>https://upswingpoker.com/wp-content/uploads/2020/04/PLO-Preflop-Guide-RFI-v4-UpswingPoker.pdf</code><p style="margin-top:10px">Tableaux SolvePoker, à copier :</p><code>https://solvepoker.app/plo-preflop-charts</code><p style="margin-top:10px">Chiffres OmahaMate pour 8 joueurs, à copier :</p><code>https://www.omahamate.com/plo-trainer</code>
   <h2>Les montants réels</h2>
-  <p>Touche SB ou BB sur la table pour régler les blindes, poser une option (straddle) ou choisir entre $ et €. Puis écris ton tapis et la mise de l’adversaire si tu les connais. Touche une place pour noter la cave du joueur ou dire qu’il a relancé. Le conseil se sert du plus petit tapis entre le tien et le sien. L’appli calcule le pot, le prix à payer et la relance maximale en Pot Limit. Avec deux payeurs ou une surrelance, elle suppose que les autres ont suivi ou relancé au pot. Sur la table, une place rouge est un adversaire qui a relancé, avec sa mise totale.</p>
+  <p>Les blindes sont posées toutes seules. Touche un joueur : passe, paye ou relance, puis ajuste sa mise avec − et +. L’appli en déduit la situation et le conseil change aussitôt. Un joueur que tu ne touches pas a passé. « Ajouter une option » pose un straddle, « Nouvelle main » efface les cartes, les mises et l’option, et garde les blindes et les caves.</p>
+  <p>Le conseil se sert du plus petit tapis entre le tien et celui de l’adversaire, si tu notes sa cave. L’appli calcule le pot, le prix à payer et la relance maximale en Pot Limit. Au départ, une relance est comptée au maximum : baisse-la si besoin. Une place rouge est un adversaire qui a relancé, avec sa mise totale. Au-delà de deux relances, seules la première et la dernière comptent.</p>
   <p>Le conseil dépend du tapis compté en grosses blindes, pas de la somme. Il est calculé pour une petite blinde égale à la moitié de la grosse, comme en 1/2 ou 2/4, et sans la commission de ta salle.</p>
   <p><b>Avec une option,</b> la place suivante parle en premier et l’option parle en dernier. Certaines salles font autrement quand l’option est au bouton. Je n’ai pas trouvé de chiffres de solveur pour ce cas : l’appli prend la situation la plus proche, avec le même nombre de joueurs derrière toi et un tapis compté en options. C’est une estimation.</p>
   <h2>Petit lexique</h2>
@@ -449,6 +493,8 @@ function dessiner() {
   const v = vue(); for (const k in VUES) $(k).hidden = k !== v; document.querySelectorAll('nav a,#aide').forEach(a => a.getAttribute('href') === '#'+(PARENT[v] || v) ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   $('etat').innerHTML = `${nomp(E.pos,E.tb)}, ${E.tapis}${E.tapis === 300 ? '+' : ''} BB<br>${E.tb} joueurs${E.bb ? ', '+blindes() : ''}${E.strict ? ', strict' : ''}`; VUES[v](); segpos(); if (v !== der) { scrollTo(0,0); der = v; }
 }
+/* Changer de place : on garde ce qu'ont fait les joueurs qui parlent avant. */
+function asseoir(p) { sel = ''; if (p === E.pos) return; E.pos = p; const L = ordre(E); L.slice(L.indexOf(p)).forEach(o => delete E.act[o]); deduire(); }
 const aller = v => { if (vue() === v) dessiner(); else location.hash = v; };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (e.target.id === 'voile') fermer(); return; } const d = b.dataset;
@@ -456,16 +502,22 @@ document.addEventListener('click', e => {
   if ('fermer' in d) return fermer();
   if (b.id === 'mes' || 'pick' in d) return ouvrir(d.pick);
   if (clicJournal(d)) return;
-  if (b.classList.contains('siege')) return ouvrirMises(d.pos);
-  if ('ctx' in d) { const s = $('sit'); s.scrollIntoView({block:'center'}); s.focus({preventScroll:true}); return; }
-  if (d.bl === 'autre' || d.bl === 'option') return ouvrirMises(d.bl);
-  if (d.mb) { const [k,v] = d.mb.split(':'); regler(k, k === 'os' || k === 'adv' ? v : +v); garder(); dessiner(); return mises(); }
+  if (b.classList.contains('siege')) { sel = sel === d.pos ? '' : d.pos; return dessiner(); }
+  if ('ferme2' in d) { sel = ''; return dessiner(); }
+  if (d.fait) { geste(d.fait); garder(); return dessiner(); }
+  if (d.pas) { bouger(+d.pas); garder(); return dessiner(); }
+  if (d.cave) return ouvrirMises(d.cave);
+  if ('opt' in d) { if (!E.os || !E.bb) { sel = ''; regler('os',E.tb === 8 ? 'U8' : 'UTG'); } sel = sel === 'option' ? '' : 'option'; garder(); return dessiner(); }
+  if ('sansop' in d) { sel = ''; regler('os',''); garder(); return dessiner(); }
+  if ('neuve' in d) { E.main = []; E.act = {}; E.os = ''; E.op = 0; sel = ''; garder(); return dessiner(); }
+  if ('reg' in d) { reg = !reg; return dessiner(); }
+  if (d.bl === 'autre') return ouvrirMises(d.bl);
+  if (d.mb) { const [k,v] = d.mb.split(':'); regler(k, +v); garder(); if (k === 'cv') fermer(); dessiner(); return feuille ? mises() : undefined; }
   if (d.dev) { E.dev = d.dev; garder(); dessiner(); return mises(); }
-  if ('assis' in d) fermer();
-  if (d.tb) { E.tb = +d.tb; if (!lieux(E.tb).includes(E.os)) { E.os = ''; E.op = 0; } if (!lieux(E.tb).includes(E.pos)) E.pos = 'UTG'; if (E.qm !== 'err') Q = null; E.mise = 0; if (J) J.dit = ''; montre = 40; }
-  else if (d.pos) { if (E.pos !== d.pos) E.mise = 0; E.pos = d.pos; if (E.sit === 'bb' && d.pos !== 'BB') E.sit = 'raise'; montre = 40; }
+  if (d.tb) { E.tb = +d.tb; if (!lieux(E.tb).includes(E.os)) { E.os = ''; E.op = 0; } if (!lieux(E.tb).includes(E.pos)) E.pos = 'UTG'; if (E.qm !== 'err') Q = null; sel = ''; if (J) J.dit = ''; montre = 40; }
+  else if (d.pos) { asseoir(d.pos); montre = 40; }
   else if (d.bl) { if (d.bl === 'non') { E.sb = E.bb = E.st = E.op = 0; E.os = ''; E.cv = {}; } else { [E.sb,E.bb] = BLINDES[+d.bl]; if (E.os && E.op <= E.bb) E.op = 2*E.bb; } recaler(); }
-  else if (d.adv) { E.adv = d.adv; E.mise = 0; } else if (d.np) E.np = +d.np; else if (d.tapis) { E.tapis = +d.tapis; E.st = 0; } else if (d.deja) { E.deja = d.deja === '1'; E.mise = 0; } else if ('strict' in d) E.strict = !E.strict;
+  else if (d.tapis) { E.tapis = +d.tapis; E.st = 0; } else if ('strict' in d) E.strict = !E.strict;
   else if ('hasard' in d) { const h = new Set(); while (h.size < 4) h.add(Math.floor(Math.random()*52)); pose([...h]); }
   else if (d.hist) pose([...E.hist[+d.hist]]);
   else if (d.voir) { pose(d.voir.split(',').map(Number)); if (vue() === 'entrainement' && Q) reprendre(Q.x); garder(); return aller('decision'); }
@@ -481,12 +533,11 @@ document.addEventListener('click', e => {
   garder(); dessiner();
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'sit') { E.sit = e.target.value; E.mise = 0; if (E.sit === 'bb') E.pos = 'BB'; garder(); dessiner(); }
-  if (e.target.dataset.posd != null) { E.mise = 0; E.pos = e.target.value; if (E.sit === 'bb' && E.pos !== 'BB') E.sit = 'raise'; montre = 40; garder(); dessiner(); }
+  if (e.target.id === 'osel') { regler('os',e.target.value); garder(); return dessiner(); }
+  if (e.target.dataset.posd != null) { asseoir(e.target.value); montre = 40; garder(); dessiner(); }
   const id = e.target.id, plus = () => { garder(); clearTimeout(plus0); plus0 = setTimeout(dessiner,180); };
   if (id.startsWith('mb-')) { regler(id.slice(3), nb(e.target.value)); garder(); clearTimeout(plus0); plus0 = setTimeout(() => { dessiner(); if (feuille) mises(); },180); }
   if (id === 'bst') { E.st = nb(e.target.value); if (E.st) E.tapis = palier(E.st/E.bb); plus(); }
-  if (id === 'bmi') { regler('mise', nb(e.target.value)); plus(); }
   if (e.target.id === 'jsit') { J.sit = e.target.value; if (J.sit === 'bb') J.pos = 'BB'; J.dit = ''; journal(); }
   if (e.target.id === 'jses') { J.vu = e.target.value === 'tout' ? 'tout' : +e.target.value; J.dit = ''; jsur = ''; journal(); }
   if (e.target.id === 'jnb') { E.jr[J.vu].n = Math.min(99999, parseInt(e.target.value.replace(/\D/g,''),10) || 0); garder(); journal(); }
