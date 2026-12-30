@@ -207,21 +207,24 @@ function strategie(x) {
   if (CACHE.size > 60) CACHE.clear(); CACHE.set(id, s); return s;
 }
 /* Montants, en grosses blindes. x.sbr : petite blinde (0,5 par défaut) ; x.np : nombre de payeurs simples ;
-   x.mise : mise totale de l'adversaire si elle est connue, sinon relance au pot ; x.reel : tapis exact s'il est connu. */
+   x.moi : mon tapis ; x.caves : caves connues des autres joueurs ; x.reel : tapis effectif, qui sert au conseil ;
+   x.mise : mise totale de l'adversaire si elle est connue, sinon relance au pot. */
 function mise(x) {
-  const sb = x.sbr == null ? .5 : x.sbr, c = x.op || 1, b = p => (p === 'SB' ? sb : p === 'BB' ? 1 : 0) + (x.op && p === x.os ? c : 0), B = sb+1+(x.op || 0), tapis = x.reel || x.tapis;
-  let pot = B, a = c, deja = b(x.pos), min = 0, max = 0;
-  const lire = () => { a = x.mise && x.mise >= min-1e-9 && x.mise <= max*1.15 ? x.mise : max; };
+  const sb = x.sbr == null ? .5 : x.sbr, c = x.op || 1, b = p => (p === 'SB' ? sb : p === 'BB' ? 1 : 0) + (x.op && p === x.os ? c : 0), B = sb+1+(x.op || 0), tapis = x.moi || x.reel || x.tapis,
+    cave = p => p === x.pos ? tapis : (x.caves && x.caves[p]) || Infinity;
+  let pot = B, a = c, deja = b(x.pos), min = 0, max = 0, prem = null, o1 = 0;
+  /* Une mise adverse ne dépasse jamais ni le pot, ni la cave du joueur. */
+  const lire = () => { const h = Math.min(max,cave(x.adv)); a = x.mise ? Math.min(Math.max(x.mise,Math.min(min,h)),h) : h; };
   if (x.sit === 'limp') pot = B + (x.np || 1)*c;
   if (x.sit === 'raise' || x.sit === 'bb' || x.sit === 'rc' || x.sit === 'multi') {
     min = 2*c; max = 2*c + B - b(x.adv); lire(); pot = B + a - b(x.adv) + (x.sit === 'rc' ? a : x.sit === 'multi' ? 2*a : 0);
   }
   if (x.sit === 'tb') {
-    const o = x.deja ? x.pos : ordre(x)[0], o1 = 2*c + B - b(o), p1 = B + o1 - b(o);
+    const o = x.deja ? x.pos : ordre(x)[0]; prem = o; o1 = Math.min(2*c + B - b(o), cave(o)); const p1 = B + o1 - b(o);
     min = 2*o1-c; max = o1 + p1 + o1 - b(x.adv); lire(); pot = p1 + a - b(x.adv); if (x.deja) deja = o1;
   }
   const payer = Math.max(0, Math.min(a,tapis) - deja), rel = Math.min(a + pot + a - deja, tapis);
-  return {payer, rel, pot, a, min, max, deja, tapis, tout: rel >= tapis-1e-9, suit: a >= tapis};
+  return {prem, o1, payer, rel, pot, a, min, max, deja, tapis, tout: rel >= tapis-1e-9, suit: a >= tapis, tous: a >= cave(x.adv)};
 }
 
 /* ---------- Analyse d'une main ---------- */
