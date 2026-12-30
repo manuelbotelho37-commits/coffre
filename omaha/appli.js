@@ -99,7 +99,9 @@ const cote = ([x,y]) => y < 20 ? 'h' : y > 80 ? 'b' : x < 50 ? 'g' : 'd';
 /* Mises visibles sur le tapis : blindes, option, relances. */
 function jetons(x) {
   const o = {SB:x.sbr, BB:1}, rouge = {}; if (x.op) o[x.os] = Math.max(x.op, o[x.os] || 0);
-  if (!x.non) { const z = mise(x); if (z.prem) { o[z.prem] = z.o1; if (z.prem !== x.pos) rouge[z.prem] = 1; } if (z.max) { o[x.adv] = z.a; rouge[x.adv] = 1; } }
+  if (!x.non) { const z = mise(x), paye = (l,v) => (l || []).forEach(p => { o[p] = Math.max(o[p] || 0, Math.min(v, x.caves && x.caves[p] || Infinity)); });
+    paye(x.av,x.op || 1); paye(x.mi,z.o1); paye(x.ap,z.a);
+    if (z.prem) { o[z.prem] = z.o1; if (z.prem !== x.pos) rouge[z.prem] = 1; } if (z.max) { o[x.adv] = z.a; rouge[x.adv] = 1; } }
   return lieux(x.tb).filter(p => o[p]).map(p => `<span class="jet ${cote(PL[x.tb][p])}${rouge[p] ? ' r' : ''}" style="--x:${PL[x.tb][p][0]}%;--y:${PL[x.tb][p][1]}%">${somme(o[p])}</span>`).join('');
 }
 const caveDe = p => !E.bb ? 0 : p === E.pos ? E.st || E.tapis*E.bb : E.cv[p] || 0;
