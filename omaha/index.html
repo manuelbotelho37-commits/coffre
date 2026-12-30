@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Omaha</title>
-<meta name="claude:search" content="Application en français pour étudier les mains de départ au poker Pot Limit Omaha à 4 cartes en cash game à 6 joueurs. On choisit sa position, la situation, le tapis et ses quatre cartes, et elle répond passer, payer ou relancer avec les raisons. Comprend un tableau coloré par famille, le classement des 270 725 mains un entraînement qui repropose les erreurs, un journal de session, un comparateur de mains et une fiche mémo. Style sombre, noir et or, avec de vraies cartes.">
+<meta name="claude:search" content="Application en français pour étudier les mains de départ au poker Pot Limit Omaha à 4 cartes en cash game, à 8 ou 6 joueurs. On choisit sa position, la situation, le tapis et ses quatre cartes, et elle répond passer, payer ou relancer avec les raisons. Comprend un tableau coloré par famille, le classement des 270 725 mains un entraînement qui repropose les erreurs, un journal de session, un comparateur de mains et une fiche mémo. Style sombre, noir et or, avec de vraies cartes.">
 <meta name="theme-color" content="#0c0c0e">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Thème or de Manu : noir #0c0c0e, or #d4a94e, crème #f3ead6 ; Cormorant Garamond pour les titres, Source Sans 3 pour le texte.
-   Image : la table à six places avec les quatre cartes au centre. Le verdict vient juste dessous. */
+   Image : la table à huit ou six places avec les quatre cartes au centre. Le verdict vient juste dessous. */
 :root{color-scheme:dark;--bg:#0c0c0e;--card:#17171a;--soft:#1f1e1c;--line:#33302a;--ink:#f3ead6;--mut:#b3a98f;--gold:#d4a94e;--gold2:#e2c275;--gdim:#8f7331;
 --grad:linear-gradient(135deg,#f7e3a1 0%,#d4a94e 45%,#a87b2c 72%,#ecd08a 100%);--q1:#1c7a44;--q2:#7fc46a;--q3:#ecca3a;--q4:#ea8a2f;--q5:#c23b30;--t:"Cormorant Garamond","DejaVu Serif",Georgia,serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -63,11 +63,12 @@ select,input[type=text],input[type=search]{width:100%;min-height:48px;border-rad
 select{appearance:none;padding-right:36px;background-image:linear-gradient(45deg,#0000 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,#0000 50%);background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat}
 select option{background:#17171a}
 .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
-.seg button{flex:1;min-height:42px;border-radius:9px;font-weight:600;font-size:16px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--gold);color:#17140c}.seg button:disabled{opacity:.3}
+.seg button{flex:1;white-space:nowrap;min-height:42px;border-radius:9px;font-weight:600;font-size:16px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--gold);color:#17140c}.seg button:disabled{opacity:.3}
 .btn{min-height:48px;border-radius:12px;padding:10px 16px;background:var(--card);border:1px solid var(--gdim);font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .btn.or{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#17140c;border:0;font-weight:700}
 .rg{display:flex;flex-wrap:wrap;gap:8px}.rg .btn{flex:1 1 auto}
 .six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.six.n8{grid-template-columns:repeat(4,minmax(0,1fr))}
 .six button{border-radius:10px;padding:8px 2px;text-align:center;font-weight:700;font-size:15px;line-height:1.2;min-height:52px}.six small{display:block;font-weight:600;font-size:13px}.six .moi{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold2)}
 ul.pl{list-style:none;margin:0;padding:0}ul.pl li{padding:5px 0 5px 28px;position:relative}ul.pl li::before{position:absolute;left:2px;font-weight:700;content:"+";color:var(--q2);font-size:22px;line-height:1.15}
 ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";color:var(--q3)}
@@ -133,6 +134,7 @@ ul.pl.mo li::before{content:"−";color:#f08b80}ul.pl.do li::before{content:"!";
 <section id="tableau" hidden>
   <h2>Les meilleures mains à jouer</h2>
   <div class="ch posd" style="margin-top:8px"><label class="l" for="p1">Ta position</label><select id="p1" data-posd></select></div>
+  <div class="posd" id="tbt" style="margin-top:10px"></div>
   <p class="sub" id="tabs" style="margin-top:10px"></p>
   <button class="btn or" data-memo>Voir la fiche mémo de cette place</button>
   <div class="note" id="tabn"></div>

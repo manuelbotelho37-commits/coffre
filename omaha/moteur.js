@@ -4,8 +4,12 @@ const RG = '23456789TJQKA', RF = ['2','3','4','5','6','7','8','9','10','V','D','
 const NOMS = ['2','3','4','5','6','7','8','9','10','valet','dame','roi','as'];
 const CL = ['♠','♥','♦','♣'], CN = ['pique','cœur','carreau','trèfle'];
 const TOTAL = 270725;
-const POS = ['UTG','HJ','CO','BTN','SB','BB'];
-const POSN = {UTG:'premier à parler',HJ:'deuxième à parler',CO:'juste avant le bouton',BTN:'bouton',SB:'petite blinde',BB:'grosse blinde'};
+/* Places, dans l'ordre de parole. Le code interne désigne une place par le nombre de joueurs qui parlent après elle :
+   'UTG' (premier à 6 joueurs) et LJ (troisième à 8) sont donc la même place, avec les mêmes chiffres. U8 et M8 n'existent qu'à 8. */
+const P6 = ['UTG','HJ','CO','BTN','SB','BB'], P8 = ['U8','M8',...P6];
+const lieux = tb => tb === 6 ? P6 : P8;
+const nomp = (p,tb) => tb === 6 ? p : ({U8:'UTG',M8:'MP',UTG:'LJ'}[p] || p);
+const posn = (p,tb) => (tb === 6 ? {UTG:'premier à parler',HJ:'deuxième à parler'} : {U8:'premier à parler',M8:'deuxième à parler',UTG:'troisième à parler',HJ:'deux places avant le bouton'})[p] || {CO:'juste avant le bouton',BTN:'bouton',SB:'petite blinde',BB:'grosse blinde'}[p];
 const SUITS = {DS:'Deux couleurs assorties',SS:'Une couleur assortie',R:'Quatre couleurs',T:'Trois ou quatre de la même couleur'};
 const SUITC = {DS:'2 couleurs',SS:'1 couleur',R:'Aucune',T:'3 ou 4 pareilles'};
 
@@ -17,9 +21,11 @@ const GUIDE = {
   BTN:{AA:[100,100,100],KK:[100,99,96],QQ:[100,98,86],JJ:[100,92,66],TT:[100,83,63],PM:[90,58,19],PP:[76,28,3],G0:[97,80,40],G1:[94,81,41],G2:[72,48,29],AG:[100,100,100],AM:[100,73,35],AP:[93,43,2],AX:[100,77,6],XX:[60,20,3]},
   SB:{AA:[33,84,93],KK:[49,74,32],QQ:[72,72,50],JJ:[74,67,45],TT:[72,62,44],PM:[73,40,13],PP:[43,8,1],G0:[67,52,30],G1:[72,48,19],G2:[51,39,5],AG:[77,77,25],AM:[74,54,18],AP:[64,15,0],AX:[84,42,0],XX:[39,13,0]}
 };
-const OUV = {UTG:17.9,HJ:21.8,CO:30.0,BTN:47.2,SB:29.7};
+/* U8 et M8 : totaux publiés par OmahaMate pour 8 joueurs à 100 BB. */
+const OUV = {U8:12,M8:14,UTG:17.9,HJ:21.8,CO:30.0,BTN:47.2,SB:29.7};
 /* Effet du tapis sur le total ouvert (rapport à 100 BB), d'après les totaux publiés par SolvePoker. */
 const PROF = {50:{UTG:.95,HJ:.91,CO:.84,BTN:.745,SB:.95},100:{UTG:1,HJ:1,CO:1,BTN:1,SB:1},150:{UTG:.94,HJ:.96,CO:1.01,BTN:1.09,SB:.91}};
+for (const k in PROF) PROF[k].U8 = PROF[k].M8 = PROF[k].UTG;
 PROF[200] = PROF[300] = PROF[150];
 /* Ouvreur face à une surrelance : [% surrelancé à nouveau, % payé] de SES mains ouvertes (SolvePoker). */
 const F3 = {
@@ -28,14 +34,19 @@ const F3 = {
 };
 /* Estimations stratégiques (non calculées par un solveur) : [% relance, % total joué] de toutes les mains, à 100 BB. */
 const E_RAISE = {
-  HJ:{UTG:[5,8.5]}, CO:{UTG:[5,11],HJ:[6,13]}, BTN:{UTG:[5,16],HJ:[6,19],CO:[8,25]},
-  SB:{UTG:[4.5,8],HJ:[5.5,9.5],CO:[7.5,12.5],BTN:[10.5,17]},
-  BB:{UTG:[4.4,30],HJ:[4.7,33],CO:[6.5,40],BTN:[10,50],SB:[12,55]}
+  HJ:{UTG:[5,8.5]}, CO:{UTG:[5,11],HJ:[6,13]}, BTN:{UTG:[5,16],HJ:[6,19],CO:[8,26]},
+  SB:{UTG:[4.5,8],HJ:[5.5,9.5],CO:[7.5,14],BTN:[9,20]},
+  BB:{UTG:[4.4,30],HJ:[4.7,33],CO:[7,40],BTN:[10,52],SB:[12,55]}
 };
-const E_LIMP = {HJ:[15,20],CO:[20,28],BTN:[28,45],SB:[14,42],BB:[14,100]};
-const E_RC = {CO:{UTG:[4.5,12]}, BTN:{UTG:[5,21],HJ:[6,25]}, SB:{UTG:[4.5,12],HJ:[5,13.5],CO:[6,16]}, BB:{UTG:[4,38],HJ:[4.5,42],CO:[5.5,48],BTN:[7,54]}};
-const E_MULTI = {BTN:{UTG:[4.5,22]}, SB:{UTG:[4,14],HJ:[4.5,16]}, BB:{UTG:[3.5,42],HJ:[4,46],CO:[5,52]}};
-const E_COLD = {CO:[3,5],BTN:[3,6],SB:[3,4.5],BB:[3,5.5]};
+const E_LIMP = {M8:[11,14],UTG:[12.5,16.5],HJ:[15,20],CO:[20,28],BTN:[28,45],SB:[14,42],BB:[14,100]};
+const E_RC = {UTG:{UTG:[4,9]}, HJ:{UTG:[4.3,10.5]}, CO:{UTG:[4.5,12]}, BTN:{UTG:[5,21],HJ:[6,25]}, SB:{UTG:[4.5,12],HJ:[5,13.5],CO:[6,16]}, BB:{UTG:[4,38],HJ:[4.5,42],CO:[5.5,48],BTN:[7,54]}};
+const E_MULTI = {HJ:{UTG:[4,13]}, CO:{UTG:[4.3,17]}, BTN:{UTG:[4.5,22]}, SB:{UTG:[4,14],HJ:[4.5,16]}, BB:{UTG:[3.5,42],HJ:[4,46],CO:[5,52]}};
+E_RAISE.M8 = {UTG:[4.7,7.3]}; E_RAISE.UTG = {UTG:[4.9,7.9]};
+/* Face à une ouverture des deux premières places à 8 : on part de la réponse à une ouverture de 17,9 % et on resserre. */
+for (const T of [E_RAISE,E_RC,E_MULTI]) for (const h in T) if (T[h].UTG) { const [r,t] = T[h].UTG; T[h].M8 = [r*.92,t*.92]; T[h].U8 = [r*.85,t*.85]; }
+/* Réponses publiées par OmahaMate (8 joueurs, 100 BB). */
+const MATE = new Set(['BTN-CO','SB-BTN','BB-CO','BB-BTN']);
+const E_COLD = {UTG:[2.6,4],HJ:[2.8,4.5],CO:[3,5],BTN:[3,6],SB:[3,4.5],BB:[3,5.5]};
 
 const SIT = {
   open:{n:'Personne n’est entré dans le coup',c:'Personne n’est entré'},
@@ -90,23 +101,24 @@ function charger(csv) {
 const trouver = h => IDX.get(canon(h));
 
 /* ---------- Situation valable ? ---------- */
-const apres = (a,b) => POS.indexOf(a) - POS.indexOf(b);
 function adversaires(x) {
-  const i = POS.indexOf(x.pos);
-  if (x.sit === 'raise' || x.sit === 'bb') return POS.slice(0,i);
-  if (x.sit === 'rc') return POS.slice(0,Math.max(0,i-1));
-  if (x.sit === 'multi') return POS.slice(0,Math.max(0,i-2)).filter(p => (E_MULTI[x.pos]||{})[p]);
-  if (x.sit === 'tb') return x.deja ? POS.slice(i+1) : POS.slice(1,i);
+  const L = lieux(x.tb), i = L.indexOf(x.pos);
+  if (x.sit === 'raise' || x.sit === 'bb') return L.slice(0,i);
+  if (x.sit === 'rc') return L.slice(0,Math.max(0,i-1));
+  if (x.sit === 'multi') return L.slice(0,Math.max(0,i-2));
+  if (x.sit === 'tb') return x.deja ? L.slice(i+1) : L.slice(1,i);
   return [];
 }
 function impossible(x) {
+  const L = lieux(x.tb), i = L.indexOf(x.pos), N = L.map(p => nomp(p,x.tb)), des = k => N.slice(k,-1).join(', ')+' ou BB';
+  if (i < 0) return 'Cette place n’existe pas à 6 joueurs.';
   if (x.sit === 'open' && x.pos === 'BB') return 'Si personne n’entre avant toi, tu gagnes le coup sans jouer. Choisis une autre situation.';
-  if (x.sit === 'limp' && x.pos === 'UTG') return 'UTG parle en premier : personne n’a pu payer avant toi.';
-  if ((x.sit === 'raise') && x.pos === 'UTG') return 'UTG parle en premier : personne n’a pu relancer avant toi. Si on t’a relancé ensuite, choisis « Un joueur a surrelancé ».';
-  if (x.sit === 'rc' && apres(x.pos,'CO') < 0) return 'Il faut au moins deux joueurs avant toi. Choisis CO, BTN, SB ou BB.';
-  if (x.sit === 'multi' && apres(x.pos,'BTN') < 0) return 'Il faut au moins trois joueurs avant toi. Choisis BTN, SB ou BB.';
+  if (x.sit === 'limp' && !i) return 'UTG parle en premier : personne n’a pu payer avant toi.';
+  if (x.sit === 'raise' && !i) return 'UTG parle en premier : personne n’a pu relancer avant toi. Si on t’a relancé ensuite, choisis « Un joueur a surrelancé ».';
+  if (x.sit === 'rc' && i < 2) return 'Il faut au moins deux joueurs avant toi. Choisis '+des(2)+'.';
+  if (x.sit === 'multi' && i < 3) return 'Il faut au moins trois joueurs avant toi. Choisis '+des(3)+'.';
   if (x.sit === 'tb' && x.deja && x.pos === 'BB') return 'La grosse blinde ne peut pas ouvrir en premier. Choisis « Non, je n’ai pas relancé ».';
-  if (x.sit === 'tb' && !x.deja && apres(x.pos,'CO') < 0) return 'Il faut un relanceur et un surrelanceur avant toi. Choisis CO, BTN, SB ou BB, ou indique que tu avais relancé.';
+  if (x.sit === 'tb' && !x.deja && i < 2) return 'Il faut un relanceur et un surrelanceur avant toi. Choisis '+des(2)+', ou indique que tu avais relancé.';
   return '';
 }
 
@@ -116,12 +128,12 @@ function cibles(x) {
   const strict = x.strict ? .8 : 1;
   const E = (t, src) => { const r = t[0]*d[0], tot = Math.max(t[1]*d[1], r); return {rel:r*strict, tot:tot*strict, src, sur:TOTAL}; };
   if (x.sit === 'open') {
-    const m = PROF[st][x.pos], r = OUV[x.pos]*m, src = st === 100 ? 'guide' : st > 150 ? 'estim' : 'total';
+    const m = PROF[st][x.pos], r = OUV[x.pos]*m, tot8 = x.pos === 'U8' || x.pos === 'M8', src = st === 100 ? (tot8 ? 'mate' : 'guide') : st > 150 || tot8 ? 'estim' : 'total';
     if (x.pos === 'SB') return {rel:r*strict, tot:(r+10.9)*strict, src};
     return {rel:r*strict, tot:r*strict, src};
   }
   if (x.sit === 'limp') { const t = E(E_LIMP[x.pos],'estim'); if (x.pos === 'BB') t.tot = 100; return t; }
-  if (x.sit === 'raise' || x.sit === 'bb') return E(E_RAISE[x.pos][x.adv],'estim');
+  if (x.sit === 'raise' || x.sit === 'bb') return E(E_RAISE[x.pos][x.adv], st === 100 && MATE.has(x.pos+'-'+x.adv) ? 'mate' : 'estim');
   if (x.sit === 'rc') return E(E_RC[x.pos][x.adv],'estim');
   if (x.sit === 'multi') return E(E_MULTI[x.pos][x.adv],'estim');
   if (!x.deja) { const t = E_COLD[x.pos]; return {rel:t[0]*strict, tot:t[1]*strict, src:'estim'}; }
@@ -129,14 +141,26 @@ function cibles(x) {
   if (!v) {
     if (x.pos === 'SB') v = {50:[18,42],100:[12,50],150:[10,58]};
     else if (x.adv === 'SB' || x.adv === 'BB') v = x.pos === 'CO' ? {50:[17,45],100:[12,57],150:[10,68]} : {50:[21,38],100:[17,50],150:[15,62]};
-    else v = x.pos === 'UTG' ? F3['UTG-BTN'] : F3['HJ-CO'];
+    else v = x.pos === 'UTG' || x.pos === 'U8' || x.pos === 'M8' ? F3['UTG-BTN'] : F3['HJ-CO'];
   }
   const o = OUV[x.pos]*PROF[st][x.pos];
   return {rel:v[s][0]*o/100*strict, tot:(v[s][0]+v[s][1])*o/100*strict, src, base:o, part:[v[s][0]*strict,v[s][1]*strict]};
 }
+/* Ordre d'ouverture. À UTG et MP à 8 joueurs, on garde les mains déjà ouvertes en LJ (17,9 %) et on fait passer devant
+   celles que le solveur d'OmahaMate y préfère : quatre cartes qui se suivent, puis suites à une carte manquante. */
+let ROUV = null;
+function ordreOuv(m, pos) {
+  if (pos !== 'U8' && pos !== 'M8') return m.p;
+  if (!ROUV || ROUV.length !== M.length) {
+    ROUV = new Float32Array(M.length); let c = 0;
+    const v = o => o.p > OUV.UTG ? 100+o.p : o.k === 'AA' ? o.p*.01 : o.p*(o.k === 'G0' ? .64 : o.k === 'G1' ? .7 : o.dp ? .7 : o.k === 'KK' ? 1.2 : 1);
+    for (const [,o] of M.map(o => [v(o),o]).sort((a,b) => a[0]-b[0])) { ROUV[o.i] = (c+o.n/2)*100/TOTAL; c += o.n; }
+  }
+  return ROUV[m.i];
+}
 /* Ajuste le rang d'une main au contexte. À l'ouverture : aucun ajustement, on garde le calage sur le guide. */
-function poids(m, x) {
-  if (x.sit === 'open') return m.p;
+function poids(m, x, tot = 100) {
+  if (x.sit === 'open') return ordreOuv(m, x.pos);
   let f = 1; const run = m.k === 'G0' || m.k === 'G1', st = x.tapis;
   if (st >= 200) { if (m.nut) f *= .88; if (m.su === 'R') f *= m.pairs.length ? 1.3 : 1.2; if (run && m.su === 'DS') f *= .88; }
   if (st === 50) { if (m.k === 'AA' || m.k === 'KK') f *= .8; if (run && m.r[0] < 8) f *= 1.15; }
@@ -146,7 +170,7 @@ function poids(m, x) {
     const t = {G0:[.35,.4,.5,.7],G1:[.45,.55,.7,1],G2:[.55,.7,.9,1.2],PP:[.5,.6,.8,1],PM:[.6,.85,1,1.4],TT:[.6,.9,1.1,1.8],JJ:[.5,1,1.3,2.5],QQ:[.5,1,1.3,2.5],KK:[.5,1,1.3,2.5],AG:[.6,1.2,1.5,3],AM:[.6,1.4,1.7,3],AP:[.6,1.3,1.6,3],AX:[.7,1.6,2,3]}[m.k];
     if (t) f *= t[j];
   } else if (x.sit !== 'limp' && m.su === 'R') f *= 1.15;
-  if (m.k === 'AA') { if (st >= 200 && m.su === 'R' && x.sit !== 'limp' && !(x.sit === 'tb' && !x.deja)) return 6 + m.p*.1; return m.p*.01; }
+  if (m.k === 'AA') { if (st >= 200 && m.su === 'R' && x.sit !== 'limp' && !(x.sit === 'tb' && !x.deja)) return Math.min(6,tot*.45) + m.p*.1; return m.p*.01; }
   return m.p * f;
 }
 const CACHE = new Map();
@@ -155,11 +179,11 @@ function strategie(x) {
   const id = [x.pos,x.sit,x.adv,x.tapis,x.deja,x.strict].join();
   if (CACHE.has(id)) return CACHE.get(id);
   const t = cibles(x), A = new Uint8Array(M.length), Q = new Uint8Array(M.length), C = new Float32Array(M.length), fini = x.sit === 'tb' && x.deja;
-  const lot = fini ? M.filter(m => m.p <= t.base) : M, ord = lot.map(m => [poids(m,x), m]).sort((a,b) => a[0]-b[0]);
+  const lot = fini ? M.filter(m => ordreOuv(m,x.pos) <= t.base) : M, ord = lot.map(m => [poids(m,x,t.tot), m]).sort((a,b) => a[0]-b[0]);
   if (fini) { Q.fill(5); C.fill(100); }
   const lim = t.tot >= 100 ? 40*(x.strict ? .8 : 1) : t.tot; let c = 0, jr = 0, jp = 0;
   for (const [,m] of ord) {
-    const v = x.sit === 'open' ? m.p : (c + m.n/2)*100/TOTAL; c += m.n; C[m.i] = v;
+    const v = x.sit === 'open' ? ordreOuv(m,x.pos) : (c + m.n/2)*100/TOTAL; c += m.n; C[m.i] = v;
     A[m.i] = v <= t.rel ? 2 : v <= t.tot ? 1 : 0; if (A[m.i] === 2) jr += m.n; else if (A[m.i]) jp += m.n;
     const q = v/lim; Q[m.i] = q <= .4 ? 1 : q <= .8 ? 2 : q <= 1 ? 3 : q <= 1.3 ? 4 : 5;
   }
@@ -210,6 +234,8 @@ function analyse(h) {
   if (m.su === 'R') moins.push('Aucune couleur assortie : jamais de tirage couleur.');
   const isol = h.filter(c => !(parc[cs(c)].length > 1) && m.r.filter(v => v === cv(c)).length === 1 && Math.min(...h.filter(o => o !== c).map(o => { const a = cv(c), b = cv(o), d = Math.abs(a-b); return a === 12 && b < 4 ? b+1 : b === 12 && a < 4 ? a+1 : d; })) >= 4);
   if (isol.length) moins.push(isol.length > 1 ? 'Cartes isolées ('+nom(isol)+') : elles n’aident ni la quinte ni la couleur.' : 'Carte isolée ('+nom(isol)+') : elle n’aide ni la quinte ni la couleur. Tu joues presque à trois cartes contre quatre.');
+  const loin = h.filter(c => cv(c) < 12 && parc[cs(c)].length > 1 && m.r.filter(v => v === cv(c)).length === 1 && Math.min(...h.filter(o => o !== c).map(o => { const v = cv(o), d = Math.abs(cv(c)-v); return v === 12 && cv(c) < 4 ? cv(c)+1 : d; })) >= 4);
+  if (loin.length && !isol.length) moins.push(loin.length > 1 ? 'Cartes éloignées des autres ('+nom(loin)+') : elles aident la couleur, pas la quinte.' : 'Carte éloignée des autres ('+nom(loin)+') : elle aide la couleur, pas la quinte.');
   if (pq < .2) moins.push('Très peu de quintes possibles.');
   if (m.pairs.length && h2 <= 3) moins.push('Petite paire : ton brelan sera souvent battu par un brelan plus haut.');
   if (!max.length && coul.length) dom.push((sec.length ? 'Couleur au roi : seul l’as la bat, mais méfie-toi des grosses mises.' : 'Couleur à '+[...bas].sort((a,b) => b.v[0]-a.v[0]).map(o => (o.v[0] === 10 ? 'la ' : 'hauteur ')+NOMS[o.v[0]])[0]+' : souvent battue par une couleur plus haute.'));
